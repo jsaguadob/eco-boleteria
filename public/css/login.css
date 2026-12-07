@@ -1,0 +1,62 @@
+/* Login con forma de boleta: talón perforado a la izquierda y cuerpo de papel a la derecha. */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 2rem 1rem; }
+
+.boleta-login {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  width: min(560px, 100%);
+  filter: drop-shadow(0 24px 40px rgb(0 0 0 / 0.5));
+  animation: entrar 0.6s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+
+.boleta-login__talon {
+  position: relative;
+  background: var(--coral);
+  border-radius: 0 var(--radio) var(--radio) 0; /* va rotado 180°: estas esquinas quedan a la izquierda */
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 1.4rem 0;
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-family: var(--mono); font-weight: 700; letter-spacing: 0.2em; color: #fff;
+}
+.boleta-login__talon::after {
+  content: ''; position: absolute; inset: 10px auto 10px -1px; width: 2px;
+  background: repeating-linear-gradient(to bottom, var(--tinta) 0 8px, transparent 8px 16px);
+}
+.talon__marca { font-size: 2.6rem; font-weight: 800; letter-spacing: 0.12em; font-family: var(--fuente); }
+.talon__texto { font-size: 0.62rem; opacity: 0.85; }
+.talon__numero { font-size: 0.7rem; color: var(--sol); }
+
+.boleta-login__cuerpo {
+  background:
+    radial-gradient(circle at 0 0, transparent 14px, var(--papel) 15px) top left / 51% 51% no-repeat,
+    radial-gradient(circle at 0 100%, transparent 14px, var(--papel) 15px) bottom left / 51% 51% no-repeat,
+    linear-gradient(var(--papel), var(--papel)) right / 50% 100% no-repeat;
+  color: var(--tinta);
+  border-radius: 0 var(--radio) var(--radio) 0;
+  padding: 2.2rem 2.2rem 2rem;
+}
+.boleta-login__cuerpo .sobretitulo { color: var(--coral-oscuro); }
+.boleta-login__cuerpo h1 { font-size: clamp(2rem, 6vw, 2.7rem); font-weight: 800; }
+.ayuda { color: #5b5670; margin: 0 0 1.5rem; }
+
+#form-login label { margin-top: 1rem; }
+#form-login input { border-color: var(--papel-2); }
+.campo-clave { position: relative; }
+.campo-clave input { padding-right: 5.5rem; }
+.campo-clave .btn-texto { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); }
+#btn-ingresar { width: 100%; margin-top: 1.5rem; font-size: 1.05rem; }
+
+.sacudir { animation: sacudir 0.4s; }
+
+@keyframes entrar { from { opacity: 0; transform: translateY(24px) rotate(-1.5deg); } }
+@keyframes sacudir {
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+
+@media (max-width: 520px) {
+  .boleta-login { grid-template-columns: 1fr; }
+  .boleta-login__talon { writing-mode: horizontal-tb; transform: none; flex-direction: row; padding: 0.8rem 1.2rem; border-radius: var(--radio) var(--radio) 0 0; }
+  .boleta-login__talon::after { inset: auto 10px -1px 10px; width: auto; height: 2px; background: repeating-linear-gradient(to right, var(--tinta) 0 8px, transparent 8px 16px); }
+  .boleta-login__cuerpo { border-radius: 0 0 var(--radio) var(--radio); background: var(--papel); padding: 1.6rem 1.3rem; }
+}

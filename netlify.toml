@@ -1,0 +1,18 @@
+# Netlify sirve public/ (HTML, CSS, JS) y publica netlify/functions (Node) como la API /api/*.
+[build]
+  publish = "public"
+  command = "echo 'Sitio estatico: no requiere compilacion'"
+
+[functions]
+  directory = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Content-Security-Policy = "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"

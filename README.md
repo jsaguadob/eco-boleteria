@@ -1,0 +1,115 @@
+# Eco · Boletería de conciertos
+
+Aplicación web para que el operario de taquilla de **Eco** venda boletas de conciertos en Cali. Lema: *tu boleta suena*.
+
+> La contraseña del operario es **Caliventas** porque así lo exige el caso de estudio; la marca de la boletería es Eco.
+Caso de estudio B del curso: login, panel con pestañas Eventos / Compra / Cerrar sesión, tope de 3 boletas por cédula y área de compras.
+
+## La idea: boletas que se pueden escuchar
+
+Además de lo que pide el caso, cada boleta vendida tiene una identidad propia:
+
+- **Código verificable** `CV-XXXX-XXXX-C`: el último carácter es un dígito de control (Luhn mod 32). Un error al dictarlo o digitarlo se detecta al instante. El alfabeto no usa `0/O` ni `1/I` para que no se confundan por teléfono.
+- **Huella sonora**: el código se convierte en una onda dibujada y en una melodía de 6 notas en escala pentatónica. En la puerta del concierto, el portero puede reconocer la boleta «de oído» y comparar la onda impresa con la del sistema. Botón ▶ en el área de compras.
+- **Pulso de aforo**: cada afiche del carrusel late con una barra que muestra qué parte del aforo ya se vendió.
+- **Afiches generativos**: las imágenes del carrusel no son fotos descargadas; cada concierto dibuja su afiche en SVG a partir de su paleta, así que siempre son originales y pesan casi nada.
+- **Privacidad en la taquilla**: el área de compras muestra solo el comprobante de la compra recién hecha, con la cédula enmascarada; no hay listado de compras de otros clientes, ni en pantalla ni en la API. Para ver las compras de un cliente se consulta con su cédula **y** su primer apellido.
+- **Anti suplantación**: una cédula queda ligada al titular de su primera compra; no se puede usar con otro nombre para saltarse el tope.
+
+Los artistas son ficticios, creados para este proyecto.
+
+## Arquitectura
+
+```
+public/                 Front (lo sirve Netlify tal cual)
+  index.html            Login (ventana 1)
+  panel.html            Panel de ventas (ventana 2)
+  css/                  base.css · login.css · panel.css
+  js/                   Módulos ES: api, sesion, login, panel, carrusel, afiches, compra, area, huella
+backend/                Node: lógica del servidor (sin dependencias de Netlify)
+  api/router.mjs        Rutas /api/* (Request → Response estándar)
+  dominio/              Reglas de negocio, códigos de boleta, catálogo inicial
+  datos/                Repositorio PostgreSQL (producción) y en memoria (desarrollo)
+  seguridad/            scrypt para la contraseña, sesiones firmadas con HMAC
+netlify/functions/api.mjs   Publica el router como Netlify Function en /api/*
+server/servidor-local.mjs   Servidor local: front + la misma API
+test/                   Pruebas automatizadas en Java (Maven + JUnit 6 + Selenium)
+docs/                   Requerimientos y guion del video
+```
+
+```
+Navegador (HTML/CSS/JS) ──fetch /api/*──▶ Netlify Function (Node) ──SQL──▶ PostgreSQL (Neon / Netlify DB)
+```
+
+### API
+
+| Método y ruta | Sesión | Qué hace |
+|---|---|---|
+| `POST /api/login` | no | Valida Operario / Caliventas y devuelve un token firmado |
+| `GET /api/eventos` | sí | Conciertos próximos con aforo vendido |
+| `GET /api/cupo?cedula=` | sí | Cuántas boletas lleva y cuántas le quedan a una cédula |
+| `POST /api/compras` | sí | Registra la compra (valida tope, titular, aforo y medio de pago) |
+| `POST /api/consulta` | sí | Compras de un cliente: exige cédula + primer apellido |
+| `GET /api/salud` | no | Estado y tipo de almacenamiento |
+
+### Base de datos
+
+Tablas `operadores`, `eventos`, `clientes`, `compras` y `boletas` (ver `backend/datos/esquema.mjs`). El esquema y los datos iniciales se crean solos la primera vez que arranca la función. Las reglas importantes también están como `CHECK` en la base, y cada compra toma un bloqueo transaccional por cédula para que dos taquillas a la vez no superen el tope.
+
+## Ejecutar en local
+
+Requisitos: Node 20+ (y para las pruebas: JDK 21, Maven 3.9 y Google Chrome).
+
+```bash
+npm install
+npm run dev          # http://localhost:8888 · usuario Operario · contraseña Caliventas
+```
+
+Sin `DATABASE_URL` usa datos en memoria. Para usar PostgreSQL, copia `.env.example` como `.env` y pon la cadena de conexión.
+
+## Pruebas automatizadas (Java)
+
+No hace falta instalar Maven: el proyecto trae el *Maven Wrapper* (`test/mvnw`, `test/mvnw.cmd`). Solo se necesita un JDK 21 (variable `JAVA_HOME`), Node y Chrome.
+
+```powershell
+# Windows (PowerShell), desde la carpeta del proyecto
+test\mvnw.cmd -f test\pom.xml test                                   # todas las pruebas (Chrome oculto)
+test\mvnw.cmd -f test\pom.xml test "-Dtest=LoginE2ETest" "-Dheadless=false" "-Dlento=true"   # ver a Chrome intentar ingresar
+test\mvnw.cmd -f test\pom.xml test "-DbaseUrl=https://<tu-sitio>.netlify.app"               # probar el sitio publicado
+```
+
+```bash
+# macOS / Linux
+./test/mvnw -f test/pom.xml test -Dtest=LoginE2ETest -Dheadless=false -Dlento=true
+```
+
+| Opción | Efecto |
+|---|---|
+| `-Dtest=LoginE2ETest` | Corre solo la prueba automática del login (también `PanelE2ETest`, `CompraApiTest`…) |
+| `-Dheadless=false` | Muestra la ventana de Chrome mientras prueba |
+| `-Dlento=true` | Escribe letra por letra y hace pausas: ideal para el video |
+| `-DbaseUrl=…` | Prueba el sitio publicado en lugar del servidor local |
+
+Las pruebas arrancan solas el servidor Node si no se les da `baseUrl`. El reporte queda en `test/target/surefire-reports/`.
+
+| Clase | Tipo | Qué verifica |
+|---|---|---|
+| `e2e/LoginE2ETest` | Interfaz (Selenium) | **Prueba automática del login**: credenciales correctas abren el panel con 3 pestañas; incorrectas muestran error; campos vacíos; Enter; acceso directo sin sesión |
+| `e2e/PanelE2ETest` | Interfaz (Selenium) | Carrusel ≥ 3 conciertos, compra completa hasta el área, privacidad del área, tope en el formulario, validaciones, cerrar sesión |
+| `api/LoginApiTest` | API | Login, sesión obligatoria, token alterado |
+| `api/CompraApiTest` | API + BD | Tope de 3 por cédula (también entre eventos y con compras simultáneas), medios de pago, datos inválidos, titular, sin listado de compras |
+| `api/EventosApiTest` | API + BD | Conciertos futuros y ordenados |
+| `dominio/CodigoBoletaTest` | Unitaria | Dígito de control: detecta caracteres cambiados y transposiciones |
+
+GitHub Actions (`.github/workflows/pruebas.yml`) corre todo en cada *push* contra un PostgreSQL 16 real.
+
+## Publicar en Netlify
+
+1. En Netlify: **Add new project → Import an existing project → GitHub** y elegir este repositorio. Netlify lee `netlify.toml` (publica `public/` y las funciones de `netlify/functions`).
+2. Base de datos: **Extensions → Netlify DB** (crea un PostgreSQL en Neon y define `NETLIFY_DATABASE_URL`), o crear una base en [neon.tech](https://neon.tech) y definir `DATABASE_URL`.
+3. En **Project configuration → Environment variables** agregar `SESSION_SECRET` con una cadena larga y aleatoria.
+4. Desplegar. La primera solicitud crea las tablas y carga los conciertos.
+
+## Requerimientos
+
+Ver [docs/requerimientos.md](docs/requerimientos.md) (funcionales, no funcionales, de dominio y de interfaz, cada uno con la prueba que lo verifica) y los *issues* del repositorio.

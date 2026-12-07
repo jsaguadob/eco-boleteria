@@ -1,0 +1,56 @@
+# Corre las pruebas Java (JUnit + Selenium) contra el backend Node conectado a un PostgreSQL real.
+name: Pruebas automatizadas
+
+on:
+  push:
+    branches: [main, desarrollo]
+  pull_request:
+
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: eco
+          POSTGRES_PASSWORD: eco
+          POSTGRES_DB: eco
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U eco"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://eco:eco@localhost:5432/eco
+      SESSION_SECRET: secreto-de-integracion-continua
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # Las pruebas arrancan el servidor Node solas; con DATABASE_URL definido usa PostgreSQL.
+      - name: Pruebas Java (API + login y compra en Chrome)
+        run: mvn -B -f test/pom.xml test
+
+      - name: Verificar que se usó PostgreSQL
+        run: grep -q "datos: PostgreSQL" test/target/servidor-local.log
+
+      - name: Reporte de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-pruebas
+          path: |
+            test/target/surefire-reports/
+            test/target/servidor-local.log

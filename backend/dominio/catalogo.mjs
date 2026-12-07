@@ -1,0 +1,73 @@
+// Datos semilla: el operario de taquilla y los conciertos próximos.
+// Los artistas son ficticios (creados para este proyecto); los escenarios son de Cali.
+
+export const OPERADOR_INICIAL = { usuario: 'Operario', clave: 'Caliventas', nombre: 'Operario de taquilla' };
+
+export const EVENTOS_INICIALES = [
+  {
+    id: 'brisa-pacifico-2027',
+    artista: 'Orquesta Brisa del Pacífico',
+    titulo: 'Salsa al amanecer',
+    lugar: 'Teatro Municipal Enrique Buenaventura',
+    ciudad: 'Cali',
+    fecha: '2027-02-20T20:00:00-05:00',
+    precio: 120000,
+    aforo: 1200,
+    paleta: '#ff5a36,#ffc93c,#2b0f54',
+  },
+  {
+    id: 'marimba-puerto-2027',
+    artista: 'Marimberos del Puerto',
+    titulo: 'Currulao eléctrico',
+    lugar: 'Plazoleta Jairo Varela',
+    ciudad: 'Cali',
+    fecha: '2027-03-13T19:30:00-05:00',
+    precio: 85000,
+    aforo: 2500,
+    paleta: '#00c2a8,#f2f230,#0b2240',
+  },
+  {
+    id: 'nebula-synth-2027',
+    artista: 'Nébula Synth',
+    titulo: 'Gira Órbita Baja',
+    lugar: 'Coliseo El Pueblo',
+    ciudad: 'Cali',
+    fecha: '2027-04-24T21:00:00-05:00',
+    precio: 150000,
+    aforo: 6000,
+    paleta: '#7b5cff,#ff4fd8,#0a0820',
+  },
+  {
+    id: 'valle-acustico-2027',
+    artista: 'Las Voces del Valle',
+    titulo: 'Bolero bajo los samanes',
+    lugar: 'Teatro Jorge Isaacs',
+    ciudad: 'Cali',
+    fecha: '2027-05-29T20:00:00-05:00',
+    precio: 95000,
+    aforo: 900,
+    paleta: '#ffb347,#e8e1d0,#3a1e12',
+  },
+  {
+    id: 'cerro-rojo-2027',
+    artista: 'Cerro Rojo',
+    titulo: 'Rock desde la ladera',
+    lugar: 'Teatro al Aire Libre Los Cristales',
+    ciudad: 'Cali',
+    fecha: '2027-06-19T18:00:00-05:00',
+    precio: 110000,
+    aforo: 4000,
+    paleta: '#e63946,#f1faee,#1d1b2f',
+  },
+  {
+    id: 'pacifico-urbano-2027',
+    artista: 'Kilombo Sound System',
+    titulo: 'Champeta, chirimía y bajo',
+    lugar: 'Estadio Olímpico Pascual Guerrero',
+    ciudad: 'Cali',
+    fecha: '2027-07-24T19:00:00-05:00',
+    precio: 180000,
+    aforo: 30000,
+    paleta: '#39ff88,#ffe66d,#06231a',
+  },
+];

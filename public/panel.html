@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eco · Panel de ventas</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/panel.css">
+  <!-- Sin sesión no se muestra nada: el guardia redirige al login antes de pintar. -->
+  <script src="js/guardia.js"></script>
+</head>
+<body class="pagina-panel">
+  <header class="barra">
+    <a class="barra__marca" href="#eventos" aria-label="Eco">EC<span>O</span></a>
+    <nav class="pestanas" role="tablist" aria-label="Secciones de la taquilla">
+      <button id="tab-eventos" role="tab" aria-selected="true" aria-controls="panel-eventos" class="pestana">Eventos</button>
+      <button id="tab-compra" role="tab" aria-selected="false" aria-controls="panel-compra" class="pestana" tabindex="-1">Compra</button>
+      <button id="tab-salir" role="tab" aria-selected="false" class="pestana pestana--salir" tabindex="-1">Cerrar sesión</button>
+    </nav>
+    <span id="operador-actual" class="barra__operador"></span>
+  </header>
+
+  <main>
+    <!-- Pestaña 1: carrusel de conciertos próximos -->
+    <section id="panel-eventos" role="tabpanel" aria-labelledby="tab-eventos" class="panel">
+      <div class="panel__encabezado">
+        <h1>Conciertos próximos</h1>
+        <p>El <strong>pulso</strong> de cada afiche muestra cuánto del aforo ya se vendió.</p>
+      </div>
+
+      <div id="carrusel" class="carrusel" aria-roledescription="carrusel" aria-label="Conciertos próximos">
+        <div class="carrusel__ventana">
+          <ul id="carrusel-pista" class="carrusel__pista" aria-live="polite"></ul>
+        </div>
+        <button id="carrusel-anterior" class="carrusel__flecha carrusel__flecha--izq" aria-label="Concierto anterior">‹</button>
+        <button id="carrusel-siguiente" class="carrusel__flecha carrusel__flecha--der" aria-label="Concierto siguiente">›</button>
+        <div id="carrusel-puntos" class="carrusel__puntos" role="group" aria-label="Elegir concierto"></div>
+      </div>
+      <p id="mensaje-eventos" class="mensaje mensaje--error" role="alert" hidden></p>
+    </section>
+
+    <!-- Pestaña 2: formulario de compra + área de compras -->
+    <section id="panel-compra" role="tabpanel" aria-labelledby="tab-compra" class="panel" hidden>
+      <div class="compra">
+        <form id="form-compra" class="tarjeta" novalidate>
+          <h1>Compra de boletas</h1>
+
+          <fieldset id="paso-registro" class="paso">
+            <legend><span class="paso__numero">1</span> Registro del cliente</legend>
+
+            <div class="fila">
+              <div class="campo">
+                <label for="nombre">Primer nombre</label>
+                <input id="nombre" name="nombre" autocomplete="given-name" required maxlength="30">
+                <small class="campo__error" data-error-de="nombre"></small>
+              </div>
+              <div class="campo">
+                <label for="apellido">Primer apellido</label>
+                <input id="apellido" name="apellido" autocomplete="family-name" required maxlength="30">
+                <small class="campo__error" data-error-de="apellido"></small>
+              </div>
+            </div>
+
+            <div class="campo">
+              <label for="cedula">Cédula</label>
+              <input id="cedula" name="cedula" inputmode="numeric" required maxlength="10">
+              <small id="cupo-cedula" class="campo__ayuda">Máximo 3 boletas por cédula.</small>
+              <small class="campo__error" data-error-de="cedula"></small>
+            </div>
+
+            <div class="fila">
+              <div class="campo">
+                <label for="evento">Evento</label>
+                <select id="evento" name="eventoId" required>
+                  <option value="">Selecciona un concierto…</option>
+                </select>
+                <small class="campo__error" data-error-de="eventoId"></small>
+              </div>
+              <div class="campo campo--corto">
+                <label for="cantidad">Boletas</label>
+                <select id="cantidad" name="cantidad" required>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+                <small class="campo__error" data-error-de="cantidad"></small>
+              </div>
+            </div>
+
+            <button id="btn-registrar" type="button" class="btn btn--primario">Registrar datos</button>
+          </fieldset>
+
+          <fieldset id="paso-pago" class="paso" disabled>
+            <legend><span class="paso__numero">2</span> Medio de pago</legend>
+            <div class="campo">
+              <label for="metodo-pago">¿Cómo se pagan las boletas?</label>
+              <select id="metodo-pago" name="metodoPago" required>
+                <option value="">Elige el medio de pago…</option>
+                <option value="debito">Tarjeta débito</option>
+                <option value="credito">Tarjeta de crédito</option>
+                <option value="punto_fisico">Punto de venta físico</option>
+              </select>
+              <small class="campo__error" data-error-de="metodoPago"></small>
+            </div>
+            <p id="resumen-compra" class="resumen"></p>
+            <div class="acciones">
+              <button id="btn-editar" type="button" class="btn btn--secundario">Corregir datos</button>
+              <button id="btn-confirmar" type="submit" class="btn btn--primario">Confirmar compra</button>
+            </div>
+          </fieldset>
+
+          <p id="mensaje-compra" class="mensaje" role="status" hidden></p>
+        </form>
+
+        <aside class="area" aria-labelledby="titulo-area">
+          <div class="area__encabezado">
+            <h2 id="titulo-area">Área de compras</h2>
+          </div>
+          <p class="area__ayuda">Aquí aparece la compra que acabas de confirmar. Cada boleta tiene un código verificable y una <strong>huella sonora</strong> única: pulsa ▶ para escucharla.</p>
+          <form id="form-consulta" class="consulta" novalidate>
+            <p class="consulta__titulo">Consultar compras de un cliente</p>
+            <div class="consulta__campos">
+              <label class="sr-only" for="consulta-cedula">Cédula</label>
+              <input id="consulta-cedula" inputmode="numeric" maxlength="10" placeholder="Cédula" autocomplete="off">
+              <label class="sr-only" for="consulta-apellido">Primer apellido</label>
+              <input id="consulta-apellido" maxlength="30" placeholder="Primer apellido" autocomplete="off">
+              <button id="btn-consultar" type="submit" class="btn btn--secundario btn--chico">Consultar</button>
+            </div>
+            <p id="mensaje-consulta" class="mensaje mensaje--error" role="alert" hidden></p>
+          </form>
+          <div id="area-compras" class="area__comprobante" aria-live="polite"></div>
+          <p id="area-vacia" class="area__vacia">Confirma una compra para ver su comprobante, o consulta las compras de un cliente con su cédula y su primer apellido.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "eco-boleteria",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Taquilla web de Eco: venta de boletas para conciertos con tope de 3 boletas por cédula, boletas con código verificable y huella sonora.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server/servidor-local.mjs",
+    "test": "mvn -q -f test/pom.xml test",
+    "test:visible": "mvn -f test/pom.xml test -Dheadless=false",
+    "test:login": "mvn -f test/pom.xml test -Dtest=LoginE2ETest -Dheadless=false -Dlento=true"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

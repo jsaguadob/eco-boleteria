@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eco · Taquilla</title>
+  <meta name="description" content="Ingreso del operario a la taquilla de Eco.">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/login.css">
+</head>
+<body class="pagina-login">
+  <main class="login">
+    <section class="boleta-login" aria-labelledby="titulo-login">
+      <div class="boleta-login__talon" aria-hidden="true">
+        <span class="talon__marca">ECO</span>
+        <span class="talon__texto">TU BOLETA SUENA</span>
+        <span class="talon__numero">Nº 0001</span>
+      </div>
+
+      <div class="boleta-login__cuerpo">
+        <p class="sobretitulo">Boletería de conciertos · Cali</p>
+        <h1 id="titulo-login">Abre la taquilla</h1>
+        <p class="ayuda">Ingresa con la cuenta del operario para vender boletas.</p>
+
+        <form id="form-login" novalidate>
+          <label for="usuario">Usuario</label>
+          <input id="usuario" name="usuario" type="text" autocomplete="username" required autofocus>
+
+          <label for="contrasena">Contraseña</label>
+          <div class="campo-clave">
+            <input id="contrasena" name="contrasena" type="password" autocomplete="current-password" required>
+            <button type="button" id="btn-ver-clave" class="btn-texto" aria-pressed="false" aria-controls="contrasena">Ver</button>
+          </div>
+
+          <p id="mensaje-login" class="mensaje mensaje--error" role="alert" hidden></p>
+
+          <button id="btn-ingresar" type="submit" class="btn btn--primario">Ingresar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>
