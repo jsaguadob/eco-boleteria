@@ -44,7 +44,7 @@ jobs:
         run: mvn -B -f test/pom.xml test
 
       - name: Verificar que se usó PostgreSQL
-        run: grep -q "datos: PostgreSQL" test/target/servidor-local.log
+        run: grep -q 'datos. PostgreSQL' test/target/servidor-local.log
 
       - name: Reporte de pruebas
         if: always()
