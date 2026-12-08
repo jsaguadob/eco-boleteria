@@ -24,7 +24,21 @@ function exigirSesion(req) {
 }
 
 const rutas = {
-  'GET /api/salud': async () => json({ ok: true, almacenamiento: repositorio().tipo }),
+  // Diagnóstico sin secretos: dice qué variable falta o qué tipo de error da la base de datos.
+  'GET /api/salud': async () => {
+    const local = process.env.ECO_LOCAL === '1';
+    const faltan = [];
+    if (!local && !process.env.DATABASE_URL && !process.env.NETLIFY_DATABASE_URL) faltan.push('DATABASE_URL o NETLIFY_DATABASE_URL');
+    if (!local && !process.env.SESSION_SECRET) faltan.push('SESSION_SECRET');
+    if (faltan.length) return json({ ok: false, problema: 'configuracion', faltan }, 503);
+    try {
+      await repositorio().listarEventos();
+      return json({ ok: true, almacenamiento: repositorio().tipo });
+    } catch (error) {
+      console.error('[eco] salud', error);
+      return json({ ok: false, problema: 'base_de_datos', codigo: error.code ?? error.name }, 503);
+    }
+  },
 
   'POST /api/login': async (req) => {
     const { usuario, contrasena } = await leerJson(req);
