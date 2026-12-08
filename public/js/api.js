@@ -33,7 +33,7 @@ async function solicitar(ruta, { metodo = 'GET', cuerpo, conSesion = true } = {}
 export const api = {
   ingresar: (usuario, contrasena) => solicitar('/api/login', { metodo: 'POST', cuerpo: { usuario, contrasena }, conSesion: false }),
   eventos: () => solicitar('/api/eventos'),
-  cupo: (cedula) => solicitar(`/api/cupo?cedula=${encodeURIComponent(cedula)}`),
+  cupo: (cedula, eventoId) => solicitar(`/api/cupo?cedula=${encodeURIComponent(cedula)}&evento=${encodeURIComponent(eventoId)}`),
   comprar: (compra) => solicitar('/api/compras', { metodo: 'POST', cuerpo: compra }),
   consultar: (cedula, apellido) => solicitar('/api/consulta', { metodo: 'POST', cuerpo: { cedula, apellido } }),
   registrar: (datos) => solicitar('/api/registro', { metodo: 'POST', cuerpo: datos, conSesion: false }),

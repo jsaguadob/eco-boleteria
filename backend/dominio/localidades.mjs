@@ -3,7 +3,7 @@
 // es General, de pie. El precio de cada localidad sale del precio base (General) por un factor.
 
 export const ZONAS = [
-  { id: 'palco', nombre: 'Palco', factor: 4, numerada: true, descripcion: 'Palco privado de 4 sillas con servicio a la silla.' },
+  { id: 'palco', nombre: 'Palco', factor: 4, numerada: true, descripcion: 'Palco privado de 4 sillas con servicio a la silla; se vende completo.' },
   { id: 'premium', nombre: 'Premium', factor: 2.5, numerada: true, descripcion: 'Primeras filas frente a la tarima.' },
   { id: 'preferencial', nombre: 'Preferencial', factor: 1.6, numerada: true, descripcion: 'Sillas numeradas con buena vista.' },
   { id: 'general', nombre: 'General', factor: 1, numerada: false, descripcion: 'De pie, sin silla asignada.' },
@@ -42,6 +42,15 @@ export function capacidadZona(idZona, aforo) {
 export function precioZona(precioBase, idZona) {
   const z = zona(idZona);
   return z ? Math.round((precioBase * z.factor) / 1000) * 1000 : null;
+}
+
+/** Sillas que tiene cada palco: el palco se vende completo. */
+export const SILLAS_POR_PALCO = PLANO.palco.sillasPorPalco;
+
+/** «PAL-03-2» → «03»; null si no es silla de palco. */
+export function palcoDeSilla(silla) {
+  const m = /^PAL-(\d{2})-\d$/.exec(String(silla));
+  return m ? m[1] : null;
 }
 
 export function zonaDeSilla(silla) {

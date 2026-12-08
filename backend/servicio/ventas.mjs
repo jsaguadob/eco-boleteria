@@ -43,10 +43,12 @@ export async function sillasOcupadas(eventoId) {
   return { eventoId, ocupadas: (await almacen().sillasOcupadas(eventoId)).sort() };
 }
 
-export async function cupo(cedula) {
-  const { compradas, titular } = await almacen().cupo(cedula);
+/** Cupo de una cédula en UN concierto: el tope de 3 boletas es por concierto. */
+export async function cupo(cedula, eventoId) {
+  const { compradas, titular } = await almacen().cupo(cedula, eventoId);
   return {
     cedula,
+    eventoId,
     compradas,
     disponibles: Math.max(0, MAX_BOLETAS_POR_CEDULA - compradas),
     maximo: MAX_BOLETAS_POR_CEDULA,
@@ -64,7 +66,7 @@ async function reservarEn(t, s, actor) {
   verificarEvento(evento);
   const titular = await t.titular(s.cedula);
   verificarTitular(titular, s);
-  verificarTope(await t.compradas(s.cedula), s.cantidad, s.cedula);
+  verificarTope(await t.compradas(s.cedula, s.eventoId), s.cantidad, s.cedula, s.zona);
 
   const z = zonaPorId(s.zona);
   // Las reservas activas de esta misma cédula se reemplazan, así que no cuentan contra el cupo.
@@ -130,7 +132,7 @@ async function confirmarEn(t, reservaId, metodoPago, actor, canal) {
   if (r.estado !== 'activa') {
     throw new ErrorDeNegocio('Esta reserva ya fue pagada o cancelada.', 409, { motivo: 'RESERVA_CERRADA' });
   }
-  verificarTope(await t.compradas(r.cedula), r.cantidad, r.cedula);
+  verificarTope(await t.compradas(r.cedula, r.eventoId), r.cantidad, r.cedula, r.zona);
   const evento = await t.evento(r.eventoId);
 
   // --- escrituras ---
@@ -215,12 +217,17 @@ export async function datosDeCuenta(usuario) {
 // ---------- Consultas ----------
 
 function resumenCompras(titular, compras) {
-  const compradas = compras.reduce((s, c) => s + c.cantidad, 0);
+  // El tope es por concierto: se resume cuántas lleva en cada uno.
+  const porEvento = {};
+  for (const c of compras) {
+    const e = (porEvento[c.evento.id] ??= { eventoId: c.evento.id, artista: c.evento.artista, compradas: 0 });
+    e.compradas += c.cantidad;
+  }
   return {
     titular: titular ? { nombre: titular.nombre, apellido: titular.apellido } : null,
-    compradas,
-    disponibles: Math.max(0, MAX_BOLETAS_POR_CEDULA - compradas),
+    compradas: compras.reduce((s, c) => s + c.cantidad, 0),
     maximo: MAX_BOLETAS_POR_CEDULA,
+    porEvento: Object.values(porEvento).map((e) => ({ ...e, disponibles: Math.max(0, MAX_BOLETAS_POR_CEDULA - e.compradas) })),
     compras,
   };
 }

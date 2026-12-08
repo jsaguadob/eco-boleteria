@@ -40,7 +40,7 @@ create table if not exists reservas (
   id         text primary key,
   evento_id  text not null references eventos(id),
   zona       text not null check (zona in ('palco', 'premium', 'preferencial', 'general')),
-  cantidad   integer not null check (cantidad between 1 and 3),
+  cantidad   integer not null constraint reservas_cantidad_check check (cantidad between 1 and 4),
   cedula     text not null references clientes(cedula),
   actor      text not null,
   rol        text not null check (rol in ('operario', 'cliente')),
@@ -48,6 +48,9 @@ create table if not exists reservas (
   creada_en  timestamptz not null default now(),
   expira_en  timestamptz not null
 );
+-- Palco completo = 4 boletas: se amplía el límite de bases creadas con la versión anterior (1..3).
+alter table reservas drop constraint if exists reservas_cantidad_check;
+alter table reservas add constraint reservas_cantidad_check check (cantidad between 1 and 4);
 create index if not exists reservas_activas_idx on reservas (evento_id, zona) where estado = 'activa';
 create index if not exists reservas_cedula_idx on reservas (cedula) where estado = 'activa';
 
@@ -55,13 +58,15 @@ create table if not exists compras (
   id           serial primary key,
   cedula       text not null references clientes(cedula),
   evento_id    text not null references eventos(id),
-  cantidad     integer not null check (cantidad between 1 and 3),
+  cantidad     integer not null constraint compras_cantidad_check check (cantidad between 1 and 4),
   metodo_pago  text not null check (metodo_pago in ('debito', 'credito', 'punto_fisico')),
   total        integer not null,
   operador     text not null,
   creada_en    timestamptz not null default now()
 );
 alter table compras drop constraint if exists compras_operador_fkey;
+alter table compras drop constraint if exists compras_cantidad_check;
+alter table compras add constraint compras_cantidad_check check (cantidad between 1 and 4);
 alter table compras add column if not exists zona text not null default 'general';
 alter table compras add column if not exists canal text not null default 'taquilla';
 alter table compras add column if not exists reserva_id text references reservas(id);

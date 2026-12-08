@@ -19,8 +19,8 @@ Grabar la pantalla (por ejemplo con la Barra de juegos de Windows, `Win + Alt + 
    - Descripción: «La ventana de login solo permite ingresar al usuario **Operario** con la contraseña **Caliventas**. Si los datos son correctos se abre automáticamente el panel de ventas. Criterio de aceptación: prueba `LoginE2ETest`.»
    - Etiqueta `funcional` → **Submit new issue**.
 3. **New issue**:
-   - Título: `RD-02 Tope de 3 boletas por cédula`
-   - Descripción: «Por cédula registrada solo se pueden comprar 3 boletas en total, sumando todos los eventos. Criterio de aceptación: prueba `CompraApiTest.topeDeTresPorCedula`.»
+   - Título: `RD-02 Tope de 3 boletas por cédula en cada concierto`
+   - Descripción: «Por cédula registrada solo se pueden comprar 3 boletas por concierto; para otro concierto tiene otras 3. La excepción es el palco completo (4). Criterio de aceptación: prueba `CompraApiTest.topeDeTresPorCedula`.»
    - Etiqueta `dominio` → **Submit new issue**.
 4. Mostrar que el resto de requerimientos están en `docs/requerimientos.md` (funcionales, no funcionales, de dominio y de interfaz).
 
@@ -39,7 +39,7 @@ Abrir la pestaña **Actions** y mostrar que las pruebas automatizadas corren sol
 ## 5. Demo rápida (1 min)
 - Abrir el sitio en Netlify → login con un error (muestra el mensaje) → login correcto (abre el panel).
 - Eventos: carrusel. Compra: registrar un cliente, elegir medio de pago, confirmar → aparece en el área de compras; pulsar ▶ para escuchar la huella sonora.
-- Intentar una cuarta boleta con la misma cédula → el sistema la bloquea.
+- Intentar una cuarta boleta para el mismo concierto con la misma cédula → el sistema la bloquea (para otro concierto sí deja).
 - Cerrar sesión → «Crea tu cuenta»: registrar un cliente con su cédula → entra directo. Elegir 2 sillas **Premium** en el mapa (mostrar que los Palcos cuestan más) → «Reservar por 15 minutos» → señalar el reloj → pagar → aparecen en «Mis compras» con su silla.
 - Cerrar sesión → vuelve al login.
 

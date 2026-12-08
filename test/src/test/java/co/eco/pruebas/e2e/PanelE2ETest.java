@@ -153,7 +153,9 @@ class PanelE2ETest {
         navegador.espera().until(d -> d.findElements(By.cssSelector("#area-compras .compra-registrada")).size() == 2);
         String texto = navegador.porId("area-compras").getText();
         assertTrue(texto.contains("Compras de Valentina Ospina"));
-        assertTrue(texto.contains("3 de 3 boletas"));
+        // el cupo se muestra por concierto: 1 de 3 en uno y 2 de 3 en el otro
+        List<String> cupos = navegador.driver().findElements(By.cssSelector(".cupos-evento strong")).stream().map(WebElement::getText).sorted().toList();
+        assertEquals(List.of("1 de 3", "2 de 3"), cupos);
         assertFalse(texto.contains(cedula), "La cédula completa no debe verse");
         assertEquals(3, navegador.driver().findElements(By.cssSelector("#area-compras .talon")).size());
 

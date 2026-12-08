@@ -34,7 +34,8 @@ class CuentasApiTest {
         Respuesta mias = cliente.get("/api/mis-compras");
         assertEquals(200, mias.estado());
         assertEquals(0, mias.cuerpo().path("compras").size());
-        assertEquals(3, mias.cuerpo().path("disponibles").asInt());
+        assertEquals(0, mias.cuerpo().path("porEvento").size());
+        assertEquals(3, mias.cuerpo().path("maximo").asInt());
     }
 
     @Test
@@ -119,7 +120,7 @@ class CuentasApiTest {
     @DisplayName("Cada rol ve solo lo suyo: el cliente no consulta a otros y el operario no tiene «mis compras»")
     void permisosPorRol() {
         ClienteApi cliente = new ClienteApi().conCuentaNueva();
-        assertEquals(403, cliente.get("/api/cupo?cedula=1144556677").estado());
+        assertEquals(403, cliente.get("/api/cupo?cedula=1144556677&evento=" + Datos.EVENTO_A).estado());
         assertEquals(403, cliente.post("/api/consulta", Map.of("cedula", "1144556677", "apellido", "Ospina")).estado());
 
         ClienteApi operario = new ClienteApi().conSesion();

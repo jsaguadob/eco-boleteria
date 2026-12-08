@@ -118,6 +118,20 @@ public final class ClienteApi {
         return new java.util.ArrayList<>(libres.subList(0, n));
     }
 
+    /** Las 4 sillas de un palco totalmente libre, elegido al azar. */
+    public java.util.List<String> palcoLibre(String evento) {
+        java.util.List<String> ocupadas = sillasOcupadas(evento);
+        java.util.List<Integer> palcos = new java.util.ArrayList<>(java.util.stream.IntStream.rangeClosed(1, 10).boxed().toList());
+        java.util.Collections.shuffle(palcos);
+        for (int p : palcos) {
+            java.util.List<String> sillas = Datos.sillasDelPalco(p);
+            if (sillas.stream().noneMatch(ocupadas::contains)) {
+                return sillas;
+            }
+        }
+        throw new IllegalStateException("No quedan palcos libres en " + evento);
+    }
+
     public Respuesta comprar(Map<String, Object> compra) {
         return post("/api/compras", compra);
     }

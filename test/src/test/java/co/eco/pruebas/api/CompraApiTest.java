@@ -55,7 +55,7 @@ class CompraApiTest {
     }
 
     @Test
-    @DisplayName("Tope de 3 boletas por cédula: 2 + 2 se rechaza, 2 + 1 se acepta, 3 + 1 se rechaza")
+    @DisplayName("Tope de 3 boletas por cédula en un concierto: 2 + 2 se rechaza, 2 + 1 se acepta, 3 + 1 se rechaza")
     void topeDeTresPorCedula() {
         String cedula = Datos.cedulaNueva();
         assertEquals(201, api.comprar(Datos.compra(cedula, 2)).estado());
@@ -70,17 +70,29 @@ class CompraApiTest {
         assertEquals(409, agotado.estado());
         assertEquals(0, agotado.cuerpo().path("disponibles").asInt());
 
-        Respuesta cupo = api.get("/api/cupo?cedula=" + cedula);
+        Respuesta cupo = api.get("/api/cupo?cedula=" + cedula + "&evento=" + Datos.EVENTO_A);
         assertEquals(3, cupo.cuerpo().path("compradas").asInt());
         assertEquals(0, cupo.cuerpo().path("disponibles").asInt());
     }
 
     @Test
-    @DisplayName("El tope suma todos los eventos de la misma cédula")
-    void topeEntreEventos() {
+    @DisplayName("El tope es por concierto: con 3 boletas de un concierto se pueden comprar otras 3 de otro")
+    void topePorConcierto() {
         String cedula = Datos.cedulaNueva();
-        assertEquals(201, api.comprar(Datos.compra(cedula, Datos.EVENTO_A, 2, "debito")).estado());
-        assertEquals(409, api.comprar(Datos.compra(cedula, Datos.EVENTO_B, 2, "credito")).estado());
+        assertEquals(201, api.comprar(Datos.compra(cedula, Datos.EVENTO_A, 3, "debito")).estado());
+        assertEquals(201, api.comprar(Datos.compra(cedula, Datos.EVENTO_B, 3, "credito")).estado());
+        assertEquals(409, api.comprar(Datos.compra(cedula, Datos.EVENTO_B, 1, "credito")).estado());
+
+        assertEquals(3, api.get("/api/cupo?cedula=" + cedula + "&evento=" + Datos.EVENTO_B).cuerpo().path("compradas").asInt());
+        Respuesta otro = api.get("/api/cupo?cedula=" + cedula + "&evento=valle-acustico-2027");
+        assertEquals(0, otro.cuerpo().path("compradas").asInt());
+        assertEquals(3, otro.cuerpo().path("disponibles").asInt());
+    }
+
+    @Test
+    @DisplayName("Consultar el cupo exige indicar el concierto")
+    void cupoSinConcierto() {
+        assertEquals(400, api.get("/api/cupo?cedula=" + Datos.cedulaNueva()).estado());
     }
 
     @Test
@@ -93,7 +105,7 @@ class CompraApiTest {
         long aceptadas = envios.stream().map(CompletableFuture::join).filter(r -> r.estado() == 201).count();
 
         assertEquals(1, aceptadas, "Solo una compra de 2 cabe en el tope de 3");
-        assertEquals(2, api.get("/api/cupo?cedula=" + cedula).cuerpo().path("compradas").asInt());
+        assertEquals(2, api.get("/api/cupo?cedula=" + cedula + "&evento=" + Datos.EVENTO_A).cuerpo().path("compradas").asInt());
     }
 
     @ParameterizedTest(name = "medio de pago {0}")
@@ -195,7 +207,8 @@ class CompraApiTest {
         assertEquals(200, r.estado(), r.cuerpo().toString());
         assertEquals(2, r.cuerpo().path("compras").size());
         assertEquals(2, r.cuerpo().path("compradas").asInt());
-        assertEquals(1, r.cuerpo().path("disponibles").asInt());
+        assertEquals(2, r.cuerpo().path("porEvento").size(), "Cupo separado por concierto");
+        r.cuerpo().path("porEvento").forEach(p -> assertEquals(2, p.path("disponibles").asInt()));
         r.cuerpo().path("compras").forEach(c -> assertEquals(cedula, c.path("cedula").asText()));
     }
 

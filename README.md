@@ -3,7 +3,7 @@
 Aplicación web de **Eco** para vender boletas de conciertos en Cali: el operario vende en taquilla y cada persona puede crear su cuenta y comprar en línea. Lema: *tu boleta suena*.
 
 > La contraseña del operario es **Caliventas** porque así lo exige el caso de estudio; la marca de la boletería es Eco.
-Caso de estudio B del curso: login, panel con pestañas Eventos / Compra / Cerrar sesión, tope de 3 boletas por cédula y área de compras.
+Caso de estudio B del curso: login, panel con pestañas Eventos / Compra / Cerrar sesión, tope de 3 boletas por cédula en cada concierto y área de compras.
 
 ## La idea: boletas que se pueden escuchar
 
@@ -16,7 +16,8 @@ Además de lo que pide el caso, cada boleta vendida tiene una identidad propia:
 - **Privacidad en la taquilla**: el área de compras muestra solo el comprobante de la compra recién hecha, con la cédula enmascarada; no hay listado de compras de otros clientes, ni en pantalla ni en la API. Para ver las compras de un cliente se consulta con su cédula **y** su primer apellido.
 - **Cuentas de cliente**: cada persona crea su usuario con su cédula y compra a su nombre; ve «Mis compras» con todas sus boletas.
 - **Reserva de 15 minutos**, como en una boletería real: al elegir, las sillas quedan apartadas con un reloj en pantalla; si no se paga a tiempo, vuelven a quedar libres.
-- **Localidades y mapa de sillas**: Palco, Premium, Preferencial y General, cada una con su precio; el comprador escoge sus sillas en el mapa del escenario.
+- **Localidades y mapa de sillas**: Palco, Premium, Preferencial y General, cada una con su precio; el comprador escoge sus sillas en el mapa del escenario. El palco (4 sillas) se vende completo: es la única forma de pasar de 3 boletas en un concierto, y solo con una cédula sin compras para ese concierto.
+- **Funciona en celular**: diseño responsivo desde 360 px; en el mapa las filas se deslizan con el dedo.
 - **Anti suplantación**: una cédula queda ligada al titular de su primera compra; no se puede usar con otro nombre para saltarse el tope.
 
 Los artistas son ficticios, creados para este proyecto.
@@ -59,7 +60,7 @@ Navegador (HTML/CSS/JS) ──fetch /api/*──▶ Netlify Function (Node) ─�
 | `POST /api/reservas/cancelar` | sí | Suelta la reserva y libera las sillas |
 | `POST /api/compras` | sí | Reserva y paga en un solo paso |
 | `GET /api/mis-compras` | cliente | Todas las compras de la cédula de la cuenta |
-| `GET /api/cupo?cedula=` | operario | Cuántas boletas lleva y cuántas le quedan a una cédula |
+| `GET /api/cupo?cedula=&evento=` | operario | Cuántas boletas lleva y cuántas le quedan a una cédula en un concierto |
 | `POST /api/consulta` | operario | Compras de un cliente: exige cédula + primer apellido |
 | `GET /api/salud` | no | Estado y tipo de almacenamiento |
 
@@ -112,7 +113,7 @@ Las pruebas arrancan solas el servidor Node si no se les da `baseUrl`. El report
 | `api/CuentasApiTest` | API + BD | Registro, login del cliente, usuario y cédula únicos, titular, datos inválidos, permisos por rol |
 | `api/ReservasApiTest` | API + BD | Reserva de 15 min con precio por localidad, silla ocupada, misma silla en paralelo, pago, cancelación, reserva ajena, tope |
 | `api/VencimientoReservaTest` | API (servidor aparte) | La reserva vence y libera las sillas (servidor local con reservas de 2 s) |
-| `api/CompraApiTest` | API + BD | Tope de 3 por cédula (también entre eventos y con compras simultáneas), medios de pago, datos inválidos, titular, sin listado de compras |
+| `api/CompraApiTest` | API + BD | Tope de 3 por cédula en cada concierto (cupo separado por concierto, compras simultáneas), medios de pago, datos inválidos, titular, sin listado de compras |
 | `api/EventosApiTest` | API + BD | Conciertos futuros y ordenados; Palco > Premium > Preferencial > General |
 | `dominio/CodigoBoletaTest` | Unitaria | Dígito de control: detecta caracteres cambiados y transposiciones |
 
