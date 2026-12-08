@@ -111,10 +111,10 @@ class ClienteE2ETest {
     }
 
     @Test
-    @DisplayName("Una silla que otra persona tiene apartada se ve ocupada y no se puede elegir")
+    @DisplayName("Un palco que otra persona tiene apartado se ve ocupado y no se puede elegir")
     void sillaApartadaSeVeOcupada() {
         ClienteApi otra = new ClienteApi().conCuentaNueva();
-        List<String> sillas = otra.sillasLibres(Datos.EVENTO_B, "palco", 1);
+        List<String> sillas = otra.palcoLibre(Datos.EVENTO_B);
         assertEquals(201, otra.reservar(Datos.reserva(Datos.EVENTO_B, "palco", sillas)).estado());
 
         Map<String, Object> cuenta = Datos.cuenta(Datos.cedulaNueva());
@@ -127,6 +127,25 @@ class ClienteE2ETest {
         WebElement silla = navegador.visible(By.cssSelector("#mapa [data-silla='" + sillas.get(0) + "']"));
         navegador.espera().until(ExpectedConditions.attributeContains(silla, "class", "silla--ocupada"));
         assertFalse(silla.isEnabled());
+    }
+
+    @Test
+    @DisplayName("Tocar una silla de un palco elige el palco completo (4 sillas)")
+    void palcoCompletoEnElMapa() {
+        Map<String, Object> cuenta = Datos.cuenta(Datos.cedulaNueva());
+        assertEquals(201, new ClienteApi().registrar(cuenta).estado());
+        navegador.ingresar(cuenta.get("usuario").toString(), "Concierto2027");
+        navegador.espera().until(ExpectedConditions.urlContains("panel.html"));
+        clic(navegador.porId("tab-compra"));
+        new Select(navegador.porId("evento")).selectByValue(Datos.EVENTO_A);
+        navegador.espera().until(ExpectedConditions.numberOfElementsToBeMoreThan(By.cssSelector("#mapa .silla--palco"), 30));
+
+        clic(sillaLibre("palco", 0));
+        navegador.espera().until(ExpectedConditions.numberOfElementsToBe(By.cssSelector("#mapa .silla--palco[aria-pressed=true]"), 4));
+        List<WebElement> elegidas = navegador.driver().findElements(By.cssSelector("#mapa .silla--palco[aria-pressed=true]"));
+        String palco = elegidas.get(0).getAttribute("data-silla").substring(0, 6);
+        elegidas.forEach(s -> assertTrue(s.getAttribute("data-silla").startsWith(palco), "Las 4 sillas son del mismo palco"));
+        assertTrue(navegador.porId("seleccion").getText().contains("completo"));
     }
 
     @Test

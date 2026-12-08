@@ -76,8 +76,8 @@ export function crearAlmacenPostgres(urlBaseDatos) {
       },
       crearCuenta: ({ usuario, claveHash, cedula }) =>
         q('insert into cuentas (usuario, clave_hash, cedula) values ($1, $2, $3)', [usuario, claveHash, cedula]),
-      async compradas(cedula) {
-        return (await q('select coalesce(sum(cantidad), 0)::int as n from compras where cedula = $1', [cedula])).rows[0].n;
+      async compradas(cedula, eventoId) {
+        return (await q('select coalesce(sum(cantidad), 0)::int as n from compras where cedula = $1 and evento_id = $2', [cedula, eventoId])).rows[0].n;
       },
       async ocupacionZona(eventoId, zona, excluirCedula) {
         const { rows } = await q(
@@ -189,12 +189,13 @@ export function crearAlmacenPostgres(urlBaseDatos) {
       return rows.map((r) => r.silla);
     },
 
-    async cupo(cedula) {
+    async cupo(cedula, eventoId) {
       await preparar();
       const { rows } = await pool.query(
-        `select cl.nombre, cl.apellido, (select coalesce(sum(cantidad), 0)::int from compras where cedula = cl.cedula) as compradas
+        `select cl.nombre, cl.apellido,
+                (select coalesce(sum(cantidad), 0)::int from compras where cedula = cl.cedula and evento_id = $2) as compradas
          from clientes cl where cl.cedula = $1`,
-        [cedula],
+        [cedula, eventoId],
       );
       return rows[0]
         ? { compradas: rows[0].compradas, titular: { nombre: rows[0].nombre, apellido: rows[0].apellido } }

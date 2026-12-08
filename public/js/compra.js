@@ -7,7 +7,7 @@ import { api } from './api.js';
 import { cargarMisCompras, enmascararCedula, limpiarArea, mostrarCompra } from './area.js';
 import { escapar, METODOS, pesos } from './formato.js';
 import { crearMapa } from './mapa.js';
-import { nombreSilla } from './plano.js';
+import { nombreSilla, palcoDeSilla, SILLAS_POR_PALCO } from './plano.js';
 
 const LETRAS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'-]{1,29}$/;
 const CEDULA = /^[1-9][0-9]{5,9}$/;
@@ -38,9 +38,14 @@ export function crearFormularioCompra({ perfil, alCambiarVentas }) {
   let reserva = null;
   let reloj = null;
   let disponiblesCliente = 3;
+  let comprasCliente = { porEvento: [], maximo: 3 }; // «Mis compras»: el tope se mira por concierto
 
   const mapa = crearMapa(contenedorMapa, {
     alCambiar: ({ zona, limite }) => {
+      if (limite === 'palco') {
+        avisar('El palco completo (4 boletas) solo lo puede comprar una cédula que todavía no tiene boletas.');
+        return;
+      }
       if (limite) {
         avisar(`Puedes elegir máximo ${Math.min(3, disponiblesCliente)} silla(s).`);
         return;
@@ -82,13 +87,18 @@ export function crearFormularioCompra({ perfil, alCambiarVentas }) {
 
   function pintarLocalidades() {
     const ev = eventoActual();
-    localidades.innerHTML = ev ? ev.zonas.map((z) => `
+    localidades.innerHTML = ev ? ev.zonas.map((z) => {
+      const palco = z.id === 'palco';
+      const libres = palco ? Math.floor(z.disponibles / SILLAS_POR_PALCO) : z.disponibles;
+      const detalle = palco ? `${libres} palco${libres === 1 ? '' : 's'} libre${libres === 1 ? '' : 's'} · ${SILLAS_POR_PALCO} sillas` : `${libres.toLocaleString('es-CO')} disponibles`;
+      return `
       <button type="button" class="localidad localidad--${z.id}" data-zona="${z.id}" aria-pressed="${z.id === zonaElegida}"
-        ${z.disponibles <= 0 ? 'disabled' : ''}>
-        <span class="localidad__nombre">${escapar(z.nombre)}</span>
-        <strong class="localidad__precio">${pesos(z.precio)}</strong>
-        <small>${z.disponibles <= 0 ? 'Agotada' : `${z.disponibles.toLocaleString('es-CO')} disponibles`}</small>
-      </button>`).join('') : '';
+        ${libres <= 0 ? 'disabled' : ''}>
+        <span class="localidad__nombre">${palco ? 'Palco completo' : escapar(z.nombre)}</span>
+        <strong class="localidad__precio">${pesos(palco ? z.precio * SILLAS_POR_PALCO : z.precio)}</strong>
+        <small>${libres <= 0 ? 'Agotada' : detalle}</small>
+      </button>`;
+    }).join('') : '';
     campoCantidad.hidden = zonaElegida !== 'general';
   }
 
@@ -99,12 +109,18 @@ export function crearFormularioCompra({ perfil, alCambiarVentas }) {
     seleccionTexto.textContent = '';
     if (!z) return;
     const sillas = mapa.seleccion().sillas;
+    if (z.id === 'palco' && !sillas.length) {
+      seleccionTexto.textContent = `Palco: toca un palco en el mapa. Se vende completo: ${SILLAS_POR_PALCO} sillas por ${pesos(z.precio * SILLAS_POR_PALCO)}.`;
+      return;
+    }
     if (z.numerada && !sillas.length) {
       seleccionTexto.textContent = `${z.nombre}: toca las sillas en el mapa (${pesos(z.precio)} c/u).`;
       return;
     }
     const n = cantidadElegida();
-    const detalle = z.numerada ? sillas.map(nombreSilla).join(' · ') : `${n} boleta${n > 1 ? 's' : ''} de pie`;
+    const detalle = z.id === 'palco'
+      ? `palco ${palcoDeSilla(sillas[0])} completo, ${n} sillas`
+      : z.numerada ? sillas.map(nombreSilla).join(' · ') : `${n} boleta${n > 1 ? 's' : ''} de pie`;
     seleccionTexto.append(`${z.nombre} — ${detalle}. Total: `);
     const total = document.createElement('strong');
     total.textContent = pesos(z.precio * n);
@@ -170,7 +186,9 @@ export function crearFormularioCompra({ perfil, alCambiarVentas }) {
       if (!CEDULA.test(campos.cedula.value)) errores.cedula = 'Entre 6 y 10 dígitos, sin puntos.';
     }
     if (!campos.eventoId.value) errores.eventoId = 'Selecciona un concierto.';
-    else if (zonaElegida !== 'general' && !mapa.seleccion().sillas.length) errores.sillas = 'Toca en el mapa las sillas que quieres.';
+    else if (zonaElegida !== 'general' && !mapa.seleccion().sillas.length) {
+      errores.sillas = zonaElegida === 'palco' ? 'Toca en el mapa el palco que quieres.' : 'Toca en el mapa las sillas que quieres.';
+    }
     return errores;
   }
 
@@ -264,11 +282,26 @@ export function crearFormularioCompra({ perfil, alCambiarVentas }) {
   }
 
   function fijarCupoCliente(resumenCompras) {
-    disponiblesCliente = resumenCompras.disponibles;
-    mapa.fijarMaximo(Math.min(3, disponiblesCliente));
-    $('comprador-cupo').textContent = disponiblesCliente > 0
-      ? `Puedes comprar ${disponiblesCliente} boleta(s) más.`
-      : 'Ya compraste las 3 boletas permitidas para tu cédula.';
+    comprasCliente = resumenCompras;
+    actualizarCupoCliente();
+  }
+
+  /** El cupo del cliente depende del concierto elegido: hasta 3 boletas por concierto, o un palco. */
+  function actualizarCupoCliente() {
+    if (!esCliente) return;
+    const ev = eventoActual();
+    const maximo = comprasCliente.maximo ?? 3;
+    const compradas = ev ? (comprasCliente.porEvento.find((p) => p.eventoId === ev.id)?.compradas ?? 0) : 0;
+    disponiblesCliente = Math.max(0, maximo - compradas);
+    mapa.fijarMaximo(Math.min(maximo, disponiblesCliente));
+    mapa.permitirPalco(compradas === 0);
+    let texto;
+    if (!ev) texto = 'Puedes comprar hasta 3 boletas por concierto, o un palco completo de 4.';
+    else if (compradas === 0) texto = `Para ${ev.artista} puedes comprar hasta 3 boletas, o un palco completo de 4.`;
+    else if (compradas > maximo) texto = `Ya compraste un palco completo para ${ev.artista}.`;
+    else if (disponiblesCliente > 0) texto = `Para ${ev.artista} puedes comprar ${disponiblesCliente} boleta(s) más.`;
+    else texto = `Ya compraste las 3 boletas permitidas para ${ev.artista}.`;
+    $('comprador-cupo').textContent = texto;
   }
 
   async function recargar() {
@@ -280,7 +313,7 @@ export function crearFormularioCompra({ perfil, alCambiarVentas }) {
   btnReservar.addEventListener('click', reservar);
   $('btn-cancelar-reserva').addEventListener('click', cancelar);
   form.addEventListener('submit', confirmar);
-  campos.eventoId.addEventListener('change', () => { zonaElegida = 'general'; mapa.limpiar(); cargarSillas(); });
+  campos.eventoId.addEventListener('change', () => { zonaElegida = 'general'; mapa.limpiar(); actualizarCupoCliente(); cargarSillas(); });
   campos.cantidad.addEventListener('change', actualizarSeleccion);
   campos.metodoPago.addEventListener('change', () => marcarErrores());
   localidades.addEventListener('click', (e) => {
@@ -318,6 +351,7 @@ export function crearFormularioCompra({ perfil, alCambiarVentas }) {
       campos.eventoId.value = eventoId;
       zonaElegida = 'general';
       mapa.limpiar();
+      actualizarCupoCliente();
       cargarSillas();
       (campos.nombre && !campos.nombre.value ? campos.nombre : campos.eventoId).focus();
     },

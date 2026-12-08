@@ -1,6 +1,6 @@
 // Reglas de negocio de la boletería. No dependen de la base de datos ni de HTTP:
 // el servicio de ventas y la API las usan, y así se aplican igual en memoria y en PostgreSQL.
-import { sillasDeZona, zona as zonaPorId, zonaDeSilla } from './localidades.mjs';
+import { palcoDeSilla, SILLAS_POR_PALCO, sillasDeZona, zona as zonaPorId, zonaDeSilla } from './localidades.mjs';
 
 export const MAX_BOLETAS_POR_CEDULA = 3;
 export const MINUTOS_RESERVA = 15;
@@ -82,10 +82,14 @@ export function validarSeleccion(entrada, errores = {}) {
     const ajenas = sillas.filter((s) => zonaDeSilla(s) !== z.id);
     if (!sillas.length) errores.sillas = `Elige tus sillas en el mapa de ${z.nombre}.`;
     else if (ajenas.length) errores.sillas = `Estas sillas no son de ${z.nombre}: ${ajenas.join(', ')}.`;
+    else if (z.id === 'palco' && (sillas.length !== SILLAS_POR_PALCO || new Set(sillas.map(palcoDeSilla)).size !== 1)) {
+      errores.sillas = `El palco se vende completo: elige las ${SILLAS_POR_PALCO} sillas de un mismo palco.`;
+    }
   } else {
     cantidad = Number(e.cantidad);
   }
-  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_BOLETAS_POR_CEDULA) {
+  const maximo = z.id === 'palco' ? SILLAS_POR_PALCO : MAX_BOLETAS_POR_CEDULA;
+  if (!errores.sillas && (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > maximo)) {
     errores[z.numerada && !errores.sillas ? 'sillas' : 'cantidad'] ??= `Puedes comprar entre 1 y ${MAX_BOLETAS_POR_CEDULA} boletas.`;
   }
   return { eventoId, zona: z.id, sillas, cantidad };
@@ -143,14 +147,30 @@ export function verificarTitular(titular, datos) {
   }
 }
 
-/** Tope de boletas por cédula (compras confirmadas). */
-export function verificarTope(compradas, cantidad, cedula) {
+/**
+ * Tope de boletas por cédula EN CADA CONCIERTO (compras confirmadas): hasta 3 boletas, o un palco completo de 4.
+ * El palco es la única excepción y solo lo compra una cédula que todavía no tiene boletas;
+ * después del palco la cédula ya no compra más.
+ */
+export function verificarTope(compradas, cantidad, cedula, idZona = 'general') {
+  if (idZona === 'palco') {
+    if (compradas > 0) {
+      throw new ErrorDeNegocio(
+        `El palco completo solo lo puede comprar una cédula sin boletas para este concierto, y la cédula ${cedula} ya tiene ${compradas}.`,
+        409,
+        { motivo: 'TOPE_CEDULA', compradas, disponibles: Math.max(0, MAX_BOLETAS_POR_CEDULA - compradas) },
+      );
+    }
+    return;
+  }
   const disponibles = MAX_BOLETAS_POR_CEDULA - compradas;
   if (cantidad > disponibles) {
     throw new ErrorDeNegocio(
-      disponibles <= 0
-        ? `La cédula ${cedula} ya compró las ${MAX_BOLETAS_POR_CEDULA} boletas permitidas.`
-        : `La cédula ${cedula} solo puede comprar ${disponibles} boleta(s) más.`,
+      compradas > MAX_BOLETAS_POR_CEDULA
+        ? `La cédula ${cedula} ya compró un palco completo para este concierto y no puede comprar más boletas para él.`
+        : disponibles <= 0
+        ? `La cédula ${cedula} ya compró las ${MAX_BOLETAS_POR_CEDULA} boletas permitidas para este concierto.`
+        : `La cédula ${cedula} solo puede comprar ${disponibles} boleta(s) más para este concierto.`,
       409,
       { motivo: 'TOPE_CEDULA', compradas, disponibles: Math.max(0, disponibles) },
     );

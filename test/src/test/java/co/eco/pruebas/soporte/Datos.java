@@ -60,6 +60,15 @@ public final class Datos {
         return r;
     }
 
+    /** Las 4 sillas de un palco (PAL-03-1 … PAL-03-4). */
+    public static List<String> sillasDelPalco(int palco) {
+        List<String> ids = new ArrayList<>();
+        for (int s = 1; s <= 4; s++) {
+            ids.add(String.format("PAL-%02d-%d", palco, s));
+        }
+        return ids;
+    }
+
     /** Mismo plano que backend/dominio/localidades.mjs. */
     public static List<String> sillasDeZona(String zona) {
         List<String> ids = new ArrayList<>();

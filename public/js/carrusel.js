@@ -45,7 +45,7 @@ export function crearCarrusel({ alComprar }) {
             <p class="diapositiva__lugar">${escapar(e.lugar)}, ${escapar(e.ciudad)}</p>
             <p class="diapositiva__precio"><small>Desde</small> ${pesos(e.precio)}</p>
             <ul class="precios" aria-label="Precios por localidad">
-              ${(e.zonas ?? []).map((z) => `<li class="precio precio--${z.id}"><span>${escapar(z.nombre)}</span><strong>${pesos(z.precio)}</strong></li>`).join('')}
+              ${(e.zonas ?? []).map((z) => `<li class="precio precio--${z.id}"><span>${z.id === 'palco' ? 'Palco de 4' : escapar(z.nombre)}</span><strong>${pesos(z.id === 'palco' ? z.precio * 4 : z.precio)}</strong></li>`).join('')}
             </ul>
             <div class="pulso" role="meter" aria-valuemin="0" aria-valuemax="${e.aforo}" aria-valuenow="${e.vendidas}"
                  aria-label="Aforo vendido">

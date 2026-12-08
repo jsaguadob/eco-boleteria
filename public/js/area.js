@@ -53,14 +53,17 @@ export function mostrarCompra(compra) {
   vacia.hidden = true;
 }
 
-export function mostrarConsulta({ titular, compradas, maximo, compras }, { titulo } = {}) {
+export function mostrarConsulta({ titular, maximo, porEvento = [], compras }, { titulo } = {}) {
   if (!compras.length) {
     limpiarArea();
     return;
   }
+  // El tope es por concierto: se muestra cuántas lleva en cada uno.
+  const cupos = porEvento.map((p) => `<li><span>${escapar(p.artista)}</span>
+    <strong>${p.compradas > maximo ? `palco · ${p.compradas}` : `${p.compradas} de ${maximo}`}</strong></li>`).join('');
   area.innerHTML = `
-    <p class="resumen-cliente"><strong>${escapar(titulo ?? `Compras de ${titular.nombre} ${titular.apellido}`)}</strong>
-      <span>${compradas} de ${maximo} boletas</span></p>
+    <p class="resumen-cliente"><strong>${escapar(titulo ?? `Compras de ${titular.nombre} ${titular.apellido}`)}</strong></p>
+    <ul class="cupos-evento" aria-label="Boletas por concierto">${cupos}</ul>
     ${compras.map((c) => comprobante(c)).join('')}`;
   vacia.hidden = true;
 }

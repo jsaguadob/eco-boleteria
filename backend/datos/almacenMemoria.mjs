@@ -63,7 +63,9 @@ export function crearAlmacenMemoria() {
     async cuentaDeCedula(cedula) { return [...cuentas.values()].find((c) => c.cedula === cedula)?.usuario ?? null; },
     async usuarioExiste(usuario) { return cuentas.has(usuario); },
     async crearCuenta({ usuario, claveHash, cedula }) { cuentas.set(usuario, { usuario, claveHash, cedula }); },
-    async compradas(cedula) { return compras.filter((c) => c.cedula === cedula).reduce((s, c) => s + c.cantidad, 0); },
+    async compradas(cedula, eventoId) {
+      return compras.filter((c) => c.cedula === cedula && c.eventoId === eventoId).reduce((s, c) => s + c.cantidad, 0);
+    },
     async ocupacionZona(eventoId, zona, excluirCedula) {
       const vendidas = compras.filter((c) => c.eventoId === eventoId && c.zona === zona).reduce((s, c) => s + c.cantidad, 0);
       const reservadas = [...reservas.values()]
@@ -142,8 +144,8 @@ export function crearAlmacenMemoria() {
         .map(([clave]) => clave.split('|')[1]);
     },
 
-    async cupo(cedula) {
-      return { compradas: await ops.compradas(cedula), titular: clientes.get(cedula) ?? null };
+    async cupo(cedula, eventoId) {
+      return { compradas: await ops.compradas(cedula, eventoId), titular: clientes.get(cedula) ?? null };
     },
 
     async comprasDeCedula(cedula) {

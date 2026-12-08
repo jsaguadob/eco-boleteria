@@ -140,9 +140,12 @@ const rutas = {
 
   'GET /api/cupo': async (req) => {
     exigirSesion(req, 'operario');
-    const cedula = limpiarCedula(new URL(req.url).searchParams.get('cedula'));
+    const params = new URL(req.url).searchParams;
+    const cedula = limpiarCedula(params.get('cedula'));
+    const eventoId = String(params.get('evento') ?? '').trim();
     if (!cedulaValida(cedula)) throw new ErrorDeNegocio('La cédula debe tener entre 6 y 10 dígitos.', 400);
-    return json(await ventas.cupo(cedula));
+    if (!eventoId) throw new ErrorDeNegocio('Indica el concierto: el tope de 3 boletas es por concierto.', 400);
+    return json(await ventas.cupo(cedula, eventoId));
   },
 
   // Compras de UN cliente, para el operario: cédula + primer apellido (conocer una cédula ajena no basta).

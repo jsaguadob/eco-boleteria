@@ -62,10 +62,10 @@ class ReservasApiTest {
     void sillaApartadaNoSeRepite() {
         ClienteApi ana = new ClienteApi().conCuentaNueva();
         ClienteApi luis = new ClienteApi().conCuentaNueva();
-        List<String> sillas = ana.sillasLibres(EVENTO, "palco", 2);
-        assertEquals(201, ana.reservar(Datos.reserva(EVENTO, "palco", sillas)).estado());
+        List<String> sillas = ana.sillasLibres(EVENTO, "premium", 2);
+        assertEquals(201, ana.reservar(Datos.reserva(EVENTO, "premium", sillas)).estado());
 
-        Respuesta r = luis.reservar(Datos.reserva(EVENTO, "palco", List.of(sillas.get(1))));
+        Respuesta r = luis.reservar(Datos.reserva(EVENTO, "premium", List.of(sillas.get(1))));
         assertEquals(409, r.estado());
         assertEquals("SILLA_OCUPADA", r.texto("motivo"));
         assertEquals(sillas.get(1), r.cuerpo().path("sillas").get(0).asText());
@@ -106,7 +106,8 @@ class ReservasApiTest {
         JsonNode mias = cliente.get("/api/mis-compras").cuerpo();
         assertEquals(1, mias.path("compras").size());
         assertEquals(3, mias.path("compradas").asInt());
-        assertEquals(0, mias.path("disponibles").asInt());
+        assertEquals(EVENTO, mias.path("porEvento").get(0).path("eventoId").asText());
+        assertEquals(0, mias.path("porEvento").get(0).path("disponibles").asInt());
 
         Respuesta otraVez = cliente.confirmar(reserva.texto("id"), "credito");
         assertEquals(409, otraVez.estado(), "Una reserva no se paga dos veces");
@@ -131,7 +132,7 @@ class ReservasApiTest {
     @DisplayName("Cancelar la reserva libera las sillas al instante")
     void cancelarLiberaSillas() {
         ClienteApi cliente = new ClienteApi().conCuentaNueva();
-        List<String> sillas = cliente.sillasLibres(EVENTO, "palco", 2);
+        List<String> sillas = cliente.palcoLibre(EVENTO);
         Respuesta reserva = cliente.reservar(Datos.reserva(EVENTO, "palco", sillas));
         assertTrue(cliente.sillasOcupadas(EVENTO).containsAll(sillas));
 
@@ -160,16 +161,19 @@ class ReservasApiTest {
     }
 
     @Test
-    @DisplayName("El tope de 3 boletas por cédula también aplica a las reservas")
+    @DisplayName("El tope de 3 boletas por concierto también aplica a las reservas; otro concierto tiene su propio cupo")
     void topeEnReservas() {
         ClienteApi cliente = new ClienteApi().conCuentaNueva();
         Respuesta reserva = cliente.reservar(Datos.reservaGeneral(EVENTO, 2));
         assertEquals(201, cliente.confirmar(reserva.texto("id"), "punto_fisico").estado());
 
-        Respuesta r = cliente.reservar(Datos.reserva(Datos.EVENTO_B, "premium", cliente.sillasLibres(Datos.EVENTO_B, "premium", 2)));
+        Respuesta r = cliente.reservar(Datos.reserva(EVENTO, "premium", cliente.sillasLibres(EVENTO, "premium", 2)));
         assertEquals(409, r.estado());
         assertEquals("TOPE_CEDULA", r.texto("motivo"));
         assertEquals(1, r.cuerpo().path("disponibles").asInt());
+
+        Respuesta otro = cliente.reservar(Datos.reserva(Datos.EVENTO_B, "premium", cliente.sillasLibres(Datos.EVENTO_B, "premium", 3)));
+        assertEquals(201, otro.estado(), "En otro concierto vuelve a tener 3: " + otro.cuerpo());
     }
 
     @Test
@@ -203,6 +207,52 @@ class ReservasApiTest {
 
         Respuesta cuatro = cliente.reservar(Datos.reserva(EVENTO, "preferencial", cliente.sillasLibres(EVENTO, "preferencial", 4)));
         assertEquals(400, cuatro.estado(), "Máximo 3 sillas");
+    }
+
+    @Test
+    @DisplayName("El palco se vende completo: 4 boletas, una por silla, a 4 × el precio de General")
+    void palcoCompleto() {
+        ClienteApi cliente = new ClienteApi().conCuentaNueva();
+        List<String> palco = cliente.palcoLibre(EVENTO);
+        Respuesta reserva = cliente.reservar(Datos.reserva(EVENTO, "palco", palco));
+        assertEquals(201, reserva.estado(), reserva.cuerpo().toString());
+        assertEquals(4, reserva.cuerpo().path("cantidad").asInt());
+
+        Respuesta compra = cliente.confirmar(reserva.texto("id"), "credito");
+        assertEquals(201, compra.estado(), compra.cuerpo().toString());
+        assertEquals(4, compra.cuerpo().path("boletas").size());
+        assertEquals(precio("palco") * 4, compra.cuerpo().path("total").asInt());
+
+        Respuesta otra = cliente.reservar(Datos.reservaGeneral(EVENTO, 1));
+        assertEquals(409, otra.estado(), "Después del palco la cédula ya no compra más para ese concierto");
+        assertEquals("TOPE_CEDULA", otra.texto("motivo"));
+        assertEquals(201, cliente.reservar(Datos.reservaGeneral(Datos.EVENTO_B, 1)).estado(), "Para otro concierto sí");
+    }
+
+    @Test
+    @DisplayName("No se venden sillas sueltas de un palco ni sillas de dos palcos distintos")
+    void palcoIncompleto() {
+        ClienteApi cliente = new ClienteApi().conCuentaNueva();
+        List<String> palco = cliente.palcoLibre(EVENTO);
+        Respuesta tres = cliente.reservar(Datos.reserva(EVENTO, "palco", palco.subList(0, 3)));
+        assertEquals(400, tres.estado());
+        assertTrue(tres.cuerpo().path("errores").path("sillas").asText().contains("completo"));
+
+        List<String> mezcla = new ArrayList<>(palco.subList(0, 3));
+        mezcla.add(palco.get(0).startsWith("PAL-01") ? "PAL-02-4" : "PAL-01-4");
+        assertEquals(400, cliente.reservar(Datos.reserva(EVENTO, "palco", mezcla)).estado());
+    }
+
+    @Test
+    @DisplayName("Una cédula que ya tiene boletas de un concierto no puede comprar un palco de ese concierto")
+    void palcoSoloSinBoletasPrevias() {
+        ClienteApi cliente = new ClienteApi().conCuentaNueva();
+        Respuesta general = cliente.reservar(Datos.reservaGeneral(EVENTO, 1));
+        assertEquals(201, cliente.confirmar(general.texto("id"), "debito").estado());
+
+        Respuesta r = cliente.reservar(Datos.reserva(EVENTO, "palco", cliente.palcoLibre(EVENTO)));
+        assertEquals(409, r.estado());
+        assertEquals("TOPE_CEDULA", r.texto("motivo"));
     }
 
     @Test

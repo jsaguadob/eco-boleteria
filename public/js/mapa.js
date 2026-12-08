@@ -1,19 +1,21 @@
 // Mapa del escenario: tarima, palcos a los lados, platea Premium y Preferencial, y General de pie.
 // Muestra sillas libres, ocupadas y elegidas; avisa con alCambiar({ zona, sillas }).
+// Los palcos se venden completos: tocar cualquier silla de un palco elige sus 4 sillas.
 import { escapar, pesos } from './formato.js';
-import { idSillaFila, idSillaPalco, nombreSilla, PLANO, zonaDeSilla } from './plano.js';
+import { idSillaFila, idSillaPalco, nombreSilla, palcoDeSilla, PLANO, sillasDelPalco, zonaDeSilla } from './plano.js';
 
 export function crearMapa(contenedor, { alCambiar }) {
   let zonas = [];
   let ocupadas = new Set();
   let maximo = 3;
+  let palcoPermitido = true;
   let seleccion = { zona: 'general', sillas: [] };
 
   const precio = (id) => zonas.find((z) => z.id === id)?.precio;
 
-  const boton = (id) => {
+  const boton = (id, palcoOcupado = false) => {
     const z = zonaDeSilla(id);
-    const ocupada = ocupadas.has(id);
+    const ocupada = ocupadas.has(id) || palcoOcupado;
     const elegida = seleccion.sillas.includes(id);
     return `<button type="button" class="silla silla--${z}${ocupada ? ' silla--ocupada' : ''}" data-silla="${id}" aria-pressed="${elegida}" ${ocupada ? 'disabled' : ''}
       title="${escapar(nombreSilla(id))} · ${ocupada ? 'ocupada' : pesos(precio(z) ?? 0)}" aria-label="${escapar(nombreSilla(id))}${ocupada ? ', ocupada' : ''}"></button>`;
@@ -22,8 +24,11 @@ export function crearMapa(contenedor, { alCambiar }) {
   const palcos = (desde, hasta) => {
     let html = '';
     for (let p = desde; p <= hasta; p++) {
-      const sillas = Array.from({ length: PLANO.palco.sillasPorPalco }, (_, i) => boton(idSillaPalco(p, i + 1))).join('');
-      html += `<div class="palco"><span>P${String(p).padStart(2, '0')}</span><div>${sillas}</div></div>`;
+      const ids = sillasDelPalco(p);
+      const ocupado = ids.some((id) => ocupadas.has(id)); // con una silla tomada, el palco ya no se vende
+      const elegido = ids.every((id) => seleccion.sillas.includes(id));
+      html += `<div class="palco${ocupado ? ' palco--ocupado' : ''}${elegido ? ' palco--elegido' : ''}" title="Palco ${String(p).padStart(2, '0')} completo · 4 sillas">
+        <span>P${String(p).padStart(2, '0')}</span><div>${ids.map((id) => boton(id, ocupado)).join('')}</div></div>`;
     }
     return html;
   };
@@ -39,6 +44,7 @@ export function crearMapa(contenedor, { alCambiar }) {
     const general = zonas.find((z) => z.id === 'general');
     contenedor.innerHTML = `
       <div class="tarima">TARIMA</div>
+      <p class="mapa__pista">Desliza las filas ← → para ver todas las sillas</p>
       <div class="mapa__cuerpo">
         <div class="palcos">${palcos(1, 5)}</div>
         <div class="platea">${filas('premium')}<div class="mapa__pasillo"></div>${filas('preferencial')}</div>
@@ -60,6 +66,17 @@ export function crearMapa(contenedor, { alCambiar }) {
     if (silla && !silla.disabled) {
       const id = silla.dataset.silla;
       const z = zonaDeSilla(id);
+      if (z === 'palco') {
+        if (!palcoPermitido) {
+          alCambiar({ ...seleccion, sillas: [...seleccion.sillas], limite: 'palco' });
+          return;
+        }
+        const palco = palcoDeSilla(id);
+        const mismo = seleccion.zona === 'palco' && palcoDeSilla(seleccion.sillas[0]) === palco;
+        seleccion = { zona: 'palco', sillas: mismo ? [] : sillasDelPalco(palco) };
+        avisar();
+        return;
+      }
       if (seleccion.zona !== z) seleccion = { zona: z, sillas: [] }; // una localidad por compra
       if (seleccion.sillas.includes(id)) seleccion.sillas = seleccion.sillas.filter((s) => s !== id);
       else if (seleccion.sillas.length < maximo) seleccion.sillas.push(id);
@@ -82,7 +99,8 @@ export function crearMapa(contenedor, { alCambiar }) {
     cargar({ zonas: z, ocupadas: o }) {
       zonas = z;
       ocupadas = new Set(o);
-      seleccion.sillas = seleccion.sillas.filter((s) => !ocupadas.has(s));
+      const libres = seleccion.sillas.filter((s) => !ocupadas.has(s));
+      seleccion.sillas = seleccion.zona === 'palco' && libres.length !== seleccion.sillas.length ? [] : libres;
       pintar();
     },
     elegirZona(id) {
@@ -91,8 +109,16 @@ export function crearMapa(contenedor, { alCambiar }) {
     },
     fijarMaximo(n) {
       maximo = Math.max(1, n);
-      if (seleccion.sillas.length > maximo) {
+      if (seleccion.zona !== 'palco' && seleccion.sillas.length > maximo) {
         seleccion.sillas = seleccion.sillas.slice(0, maximo);
+        avisar();
+      }
+    },
+    /** El palco (4 boletas) solo lo compra una cédula que todavía no tiene boletas. */
+    permitirPalco(si) {
+      palcoPermitido = si;
+      if (!si && seleccion.zona === 'palco' && seleccion.sillas.length) {
+        seleccion.sillas = [];
         avisar();
       }
     },

@@ -129,7 +129,7 @@ main { padding: clamp(1.2rem, 4vw, 2.5rem); max-width: 1200px; margin: 0 auto; }
 @keyframes imprimir { from { opacity: 0; transform: translateY(-16px) scaleY(0.6); transform-origin: top; } }
 
 @media (max-width: 900px) {
-  .compra { grid-template-columns: 1fr; }
+  .compra { grid-template-columns: minmax(0, 1fr); }
   .area { position: static; max-height: none; }
   .diapositiva { grid-template-columns: 1fr; }
   .diapositiva__afiche { max-width: 340px; }
@@ -205,7 +205,7 @@ main { padding: clamp(1.2rem, 4vw, 2.5rem); max-width: 1200px; margin: 0 auto; }
 .silla--palco { background: var(--zona-palco); }
 .silla--premium { background: var(--zona-premium); }
 .silla--preferencial { background: var(--zona-preferencial); }
-.silla:hover:not(:disabled) { transform: scale(1.25); opacity: 1; }
+@media (hover: hover) { .silla:hover:not(:disabled) { transform: scale(1.25); opacity: 1; } }
 .silla:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .silla[aria-pressed='true'] { background: #fff; box-shadow: 0 0 0 2px var(--menta); opacity: 1; }
 .silla--ocupada { background: #3a3557 !important; cursor: not-allowed; opacity: 1;
@@ -242,3 +242,49 @@ main { padding: clamp(1.2rem, 4vw, 2.5rem); max-width: 1200px; margin: 0 auto; }
 @media (max-width: 700px) {
   .localidades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Palco completo: al pasar sobre una silla se resalta el palco entero */
+@media (hover: hover) { .palco:has(.silla:not(:disabled):hover) .silla { outline: 2px solid #fff; outline-offset: 1px; } }
+.palco--elegido { border-color: #fff; background: rgb(255 255 255 / 0.08); }
+.palco--ocupado { opacity: 0.55; }
+
+/* ---- Celular: el mapa cabe en la pantalla y las sillas se pueden tocar ---- */
+.mapa__pista { display: none; }
+@media (max-width: 640px) {
+  .mapa { padding: 0.7rem 0.5rem; overflow-x: visible; }
+  .tarima { margin-inline: 4%; }
+  .mapa__cuerpo { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  /* la platea va justo frente a la tarima; los palcos, en dos filas de 5 debajo */
+  .mapa__cuerpo > .platea { order: -1; display: block; overflow-x: auto; padding-bottom: 0.4rem; scrollbar-width: thin; }
+  .platea .mapa__fila { width: max-content; margin: 0 auto 4px; gap: 4px; }
+  .platea .mapa__pasillo { height: 8px; }
+  .palcos { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3rem; }
+  .palco { padding: 0.25rem 0.1rem; }
+  .silla { width: 20px; height: 20px; }
+  .mapa__pista { display: block; margin: 0 0 0.5rem; text-align: center; font-size: 0.75rem; color: var(--texto-suave); }
+  .fila--seleccion { flex-wrap: wrap; gap: 0.6rem; }
+  .fila--seleccion .seleccion { flex-basis: 100%; margin-bottom: 0.6rem; }
+  .temporizador strong { font-size: 1.5rem; }
+  .zona-general { font-size: 0.9rem; }
+}
+@media (max-width: 380px) {
+  .palco .silla { width: 17px; height: 17px; }
+  .localidad__precio { font-size: 0.95rem; }
+}
+
+/* Celular: logo y pestañas en una sola fila para no gastar media pantalla */
+@media (max-width: 560px) {
+  .barra { flex-wrap: nowrap; gap: 0.6rem; padding: 0.5rem 0.75rem; }
+  .barra__marca { font-size: 1.3rem; }
+  .pestanas { flex: 1; min-width: 0; gap: 0.2rem; padding: 0.2rem; }
+  .pestana { flex: 1 1 auto; padding: 0.45rem 0.55rem; font-size: 0.85rem; white-space: nowrap; }
+  main { padding: 1rem 0.75rem; }
+}
+@media (max-width: 360px) {
+  .pestana { padding: 0.4rem 0.4rem; font-size: 0.78rem; }
+}
+
+/* Cupo por concierto en «Mis compras» / consulta */
+.cupos-evento { list-style: none; margin: 0 0 0.9rem; padding: 0; display: grid; gap: 0.25rem; font-size: 0.85rem; }
+.cupos-evento li { display: flex; justify-content: space-between; gap: 0.8rem; color: var(--texto-suave); }
+.cupos-evento strong { font-family: var(--mono); color: var(--sol); white-space: nowrap; }
