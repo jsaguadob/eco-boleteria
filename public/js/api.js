@@ -36,4 +36,10 @@ export const api = {
   cupo: (cedula) => solicitar(`/api/cupo?cedula=${encodeURIComponent(cedula)}`),
   comprar: (compra) => solicitar('/api/compras', { metodo: 'POST', cuerpo: compra }),
   consultar: (cedula, apellido) => solicitar('/api/consulta', { metodo: 'POST', cuerpo: { cedula, apellido } }),
+  registrar: (datos) => solicitar('/api/registro', { metodo: 'POST', cuerpo: datos, conSesion: false }),
+  sillas: (eventoId) => solicitar(`/api/sillas?evento=${encodeURIComponent(eventoId)}`),
+  reservar: (datos) => solicitar('/api/reservas', { metodo: 'POST', cuerpo: datos }),
+  confirmar: (reservaId, metodoPago) => solicitar('/api/reservas/confirmar', { metodo: 'POST', cuerpo: { reservaId, metodoPago } }),
+  cancelar: (reservaId) => solicitar('/api/reservas/cancelar', { metodo: 'POST', cuerpo: { reservaId } }),
+  misCompras: () => solicitar('/api/mis-compras'),
 };

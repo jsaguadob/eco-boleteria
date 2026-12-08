@@ -40,6 +40,7 @@ Abrir la pestaña **Actions** y mostrar que las pruebas automatizadas corren sol
 - Abrir el sitio en Netlify → login con un error (muestra el mensaje) → login correcto (abre el panel).
 - Eventos: carrusel. Compra: registrar un cliente, elegir medio de pago, confirmar → aparece en el área de compras; pulsar ▶ para escuchar la huella sonora.
 - Intentar una cuarta boleta con la misma cédula → el sistema la bloquea.
+- Cerrar sesión → «Crea tu cuenta»: registrar un cliente con su cédula → entra directo. Elegir 2 sillas **Premium** en el mapa (mostrar que los Palcos cuestan más) → «Reservar por 15 minutos» → señalar el reloj → pagar → aparecen en «Mis compras» con su silla.
 - Cerrar sesión → vuelve al login.
 
 ## 6. Cierre (15 s)

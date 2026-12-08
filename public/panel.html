@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Eco · Panel de ventas</title>
+  <title>Eco · Boletería</title>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -20,7 +20,7 @@
       <button id="tab-compra" role="tab" aria-selected="false" aria-controls="panel-compra" class="pestana" tabindex="-1">Compra</button>
       <button id="tab-salir" role="tab" aria-selected="false" class="pestana pestana--salir" tabindex="-1">Cerrar sesión</button>
     </nav>
-    <span id="operador-actual" class="barra__operador"></span>
+    <span id="usuario-actual" class="barra__operador"></span>
   </header>
 
   <main>
@@ -49,37 +49,53 @@
           <h1>Compra de boletas</h1>
 
           <fieldset id="paso-registro" class="paso">
-            <legend><span class="paso__numero">1</span> Registro del cliente</legend>
+            <legend><span class="paso__numero">1</span> Datos del comprador</legend>
 
-            <div class="fila">
-              <div class="campo">
-                <label for="nombre">Primer nombre</label>
-                <input id="nombre" name="nombre" autocomplete="given-name" required maxlength="30">
-                <small class="campo__error" data-error-de="nombre"></small>
+            <!-- Operario: escribe los datos del cliente que está en la taquilla -->
+            <div id="datos-operario">
+              <div class="fila">
+                <div class="campo">
+                  <label for="nombre">Primer nombre</label>
+                  <input id="nombre" name="nombre" autocomplete="off" required maxlength="30">
+                  <small class="campo__error" data-error-de="nombre"></small>
+                </div>
+                <div class="campo">
+                  <label for="apellido">Primer apellido</label>
+                  <input id="apellido" name="apellido" autocomplete="off" required maxlength="30">
+                  <small class="campo__error" data-error-de="apellido"></small>
+                </div>
               </div>
               <div class="campo">
-                <label for="apellido">Primer apellido</label>
-                <input id="apellido" name="apellido" autocomplete="family-name" required maxlength="30">
-                <small class="campo__error" data-error-de="apellido"></small>
+                <label for="cedula">Cédula</label>
+                <input id="cedula" name="cedula" inputmode="numeric" required maxlength="10">
+                <small id="cupo-cedula" class="campo__ayuda">Máximo 3 boletas por cédula.</small>
+                <small class="campo__error" data-error-de="cedula"></small>
               </div>
             </div>
 
+            <!-- Cliente con cuenta: los datos salen de su cuenta -->
+            <div id="datos-cliente" class="comprador" hidden>
+              <strong id="comprador-nombre"></strong>
+              <span id="comprador-cedula"></span>
+              <small id="comprador-cupo"></small>
+            </div>
+
+            <h2 class="paso__subtitulo"><span class="paso__numero">2</span> Concierto y localidad</h2>
             <div class="campo">
-              <label for="cedula">Cédula</label>
-              <input id="cedula" name="cedula" inputmode="numeric" required maxlength="10">
-              <small id="cupo-cedula" class="campo__ayuda">Máximo 3 boletas por cédula.</small>
-              <small class="campo__error" data-error-de="cedula"></small>
+              <label for="evento">Evento</label>
+              <select id="evento" name="eventoId" required>
+                <option value="">Selecciona un concierto…</option>
+              </select>
+              <small class="campo__error" data-error-de="eventoId"></small>
             </div>
 
-            <div class="fila">
-              <div class="campo">
-                <label for="evento">Evento</label>
-                <select id="evento" name="eventoId" required>
-                  <option value="">Selecciona un concierto…</option>
-                </select>
-                <small class="campo__error" data-error-de="eventoId"></small>
-              </div>
-              <div class="campo campo--corto">
+            <div id="localidades" class="localidades" role="group" aria-label="Localidades y precios"></div>
+            <div id="mapa" class="mapa" aria-label="Mapa de sillas"></div>
+            <small class="campo__error" data-error-de="zona"></small>
+            <small class="campo__error" data-error-de="sillas"></small>
+
+            <div class="fila fila--seleccion">
+              <div id="campo-cantidad" class="campo campo--corto">
                 <label for="cantidad">Boletas</label>
                 <select id="cantidad" name="cantidad" required>
                   <option value="1">1</option>
@@ -88,13 +104,19 @@
                 </select>
                 <small class="campo__error" data-error-de="cantidad"></small>
               </div>
+              <p id="seleccion" class="seleccion" aria-live="polite"></p>
             </div>
 
-            <button id="btn-registrar" type="button" class="btn btn--primario">Registrar datos</button>
+            <button id="btn-registrar" type="button" class="btn btn--primario">Reservar por 15 minutos</button>
           </fieldset>
 
           <fieldset id="paso-pago" class="paso" disabled>
-            <legend><span class="paso__numero">2</span> Medio de pago</legend>
+            <legend><span class="paso__numero">3</span> Medio de pago</legend>
+            <div id="temporizador" class="temporizador" role="timer" aria-live="off" hidden>
+              <span>Tus boletas están apartadas por</span>
+              <strong id="tiempo-restante">15:00</strong>
+            </div>
+            <p id="resumen-compra" class="resumen"></p>
             <div class="campo">
               <label for="metodo-pago">¿Cómo se pagan las boletas?</label>
               <select id="metodo-pago" name="metodoPago" required>
@@ -105,9 +127,8 @@
               </select>
               <small class="campo__error" data-error-de="metodoPago"></small>
             </div>
-            <p id="resumen-compra" class="resumen"></p>
             <div class="acciones">
-              <button id="btn-editar" type="button" class="btn btn--secundario">Corregir datos</button>
+              <button id="btn-cancelar-reserva" type="button" class="btn btn--secundario">Cancelar reserva</button>
               <button id="btn-confirmar" type="submit" class="btn btn--primario">Confirmar compra</button>
             </div>
           </fieldset>
@@ -119,7 +140,7 @@
           <div class="area__encabezado">
             <h2 id="titulo-area">Área de compras</h2>
           </div>
-          <p class="area__ayuda">Aquí aparece la compra que acabas de confirmar. Cada boleta tiene un código verificable y una <strong>huella sonora</strong> única: pulsa ▶ para escucharla.</p>
+          <p id="area-ayuda" class="area__ayuda">Aquí aparece la compra que acabas de confirmar. Cada boleta tiene un código verificable y una <strong>huella sonora</strong> única: pulsa ▶ para escucharla.</p>
           <form id="form-consulta" class="consulta" novalidate>
             <p class="consulta__titulo">Consultar compras de un cliente</p>
             <div class="consulta__campos">

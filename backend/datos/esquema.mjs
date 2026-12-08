@@ -1,4 +1,5 @@
-// Esquema de PostgreSQL. Se aplica al arrancar (idempotente: create ... if not exists).
+// Esquema de PostgreSQL. Se aplica al arrancar y es idempotente (if not exists / add column if not exists),
+// así una base creada con una versión anterior se actualiza sola.
 // Los CHECK repiten las reglas de negocio para que la base de datos tampoco acepte datos inválidos.
 export const ESQUEMA_SQL = `
 create table if not exists operadores (
@@ -26,6 +27,30 @@ create table if not exists clientes (
   creado_en  timestamptz not null default now()
 );
 
+-- Cuenta propia de un cliente: una por cédula.
+create table if not exists cuentas (
+  usuario     text primary key check (usuario ~ '^[a-z0-9._]{4,20}$'),
+  clave_hash  text not null,
+  cedula      text not null unique references clientes(cedula),
+  creada_en   timestamptz not null default now()
+);
+
+-- Reserva de sillas/boletas por 15 minutos mientras se paga.
+create table if not exists reservas (
+  id         text primary key,
+  evento_id  text not null references eventos(id),
+  zona       text not null check (zona in ('palco', 'premium', 'preferencial', 'general')),
+  cantidad   integer not null check (cantidad between 1 and 3),
+  cedula     text not null references clientes(cedula),
+  actor      text not null,
+  rol        text not null check (rol in ('operario', 'cliente')),
+  estado     text not null default 'activa' check (estado in ('activa', 'confirmada', 'cancelada', 'vencida')),
+  creada_en  timestamptz not null default now(),
+  expira_en  timestamptz not null
+);
+create index if not exists reservas_activas_idx on reservas (evento_id, zona) where estado = 'activa';
+create index if not exists reservas_cedula_idx on reservas (cedula) where estado = 'activa';
+
 create table if not exists compras (
   id           serial primary key,
   cedula       text not null references clientes(cedula),
@@ -33,15 +58,28 @@ create table if not exists compras (
   cantidad     integer not null check (cantidad between 1 and 3),
   metodo_pago  text not null check (metodo_pago in ('debito', 'credito', 'punto_fisico')),
   total        integer not null,
-  operador     text not null references operadores(usuario),
+  operador     text not null,
   creada_en    timestamptz not null default now()
 );
+alter table compras drop constraint if exists compras_operador_fkey;
+alter table compras add column if not exists zona text not null default 'general';
+alter table compras add column if not exists canal text not null default 'taquilla';
+alter table compras add column if not exists reserva_id text references reservas(id);
 create index if not exists compras_cedula_idx on compras (cedula);
-create index if not exists compras_evento_idx on compras (evento_id);
+create index if not exists compras_evento_idx on compras (evento_id, zona);
+
+-- Silla numerada apartada por una reserva activa o vendida (reserva confirmada).
+create table if not exists sillas (
+  evento_id   text not null references eventos(id),
+  silla       text not null,
+  reserva_id  text not null references reservas(id),
+  primary key (evento_id, silla)
+);
 
 create table if not exists boletas (
   codigo     text primary key,
   compra_id  integer not null references compras(id) on delete cascade
 );
+alter table boletas add column if not exists silla text;
 create index if not exists boletas_compra_idx on boletas (compra_id);
 `;

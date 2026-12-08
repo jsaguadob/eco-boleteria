@@ -34,7 +34,7 @@ export function crearCarrusel({ alComprar }) {
     total = eventos.length;
     pista.innerHTML = eventos.map((e, i) => {
       const porcentaje = Math.min(100, Math.round((e.vendidas / e.aforo) * 100));
-      const libres = e.aforo - e.vendidas;
+      const libres = e.zonas ? e.zonas.reduce((t, z) => t + z.disponibles, 0) : e.aforo - e.vendidas;
       return `
         <li class="diapositiva" data-evento="${escapar(e.id)}" aria-roledescription="diapositiva" aria-label="${i + 1} de ${total}">
           <div class="diapositiva__afiche">${afiche(e)}</div>
@@ -43,7 +43,10 @@ export function crearCarrusel({ alComprar }) {
             <h2>${escapar(e.artista)}</h2>
             <p class="diapositiva__fecha">${escapar(fecha(e.fecha))} · ${escapar(horaDe(e.fecha))}</p>
             <p class="diapositiva__lugar">${escapar(e.lugar)}, ${escapar(e.ciudad)}</p>
-            <p class="diapositiva__precio">${pesos(e.precio)} <small>por boleta</small></p>
+            <p class="diapositiva__precio"><small>Desde</small> ${pesos(e.precio)}</p>
+            <ul class="precios" aria-label="Precios por localidad">
+              ${(e.zonas ?? []).map((z) => `<li class="precio precio--${z.id}"><span>${escapar(z.nombre)}</span><strong>${pesos(z.precio)}</strong></li>`).join('')}
+            </ul>
             <div class="pulso" role="meter" aria-valuemin="0" aria-valuemax="${e.aforo}" aria-valuenow="${e.vendidas}"
                  aria-label="Aforo vendido">
               <div class="pulso__barra" data-lleno="${porcentaje}"></div>

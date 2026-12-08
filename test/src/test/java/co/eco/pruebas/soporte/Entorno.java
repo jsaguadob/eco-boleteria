@@ -22,6 +22,19 @@ public final class Entorno {
         return baseUrl;
     }
 
+    /** ¿Las pruebas corren contra un sitio publicado (-DbaseUrl) en vez del servidor local? */
+    public static boolean sitioRemoto() {
+        return primeraNoVacia(System.getProperty("baseUrl"), System.getenv("BASE_URL")) != null;
+    }
+
+    /**
+     * Arranca un servidor local aparte con variables propias (solo en local).
+     * Sirve para probar comportamientos que dependen del tiempo, como el vencimiento de la reserva.
+     */
+    public static String servidorAparte(java.util.Map<String, String> variables, String nombreLog) {
+        return ServidorLocal.iniciar(variables, nombreLog);
+    }
+
     public static boolean navegadorOculto() {
         return !"false".equalsIgnoreCase(System.getProperty("headless", "true"));
     }

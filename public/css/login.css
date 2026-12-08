@@ -60,3 +60,16 @@
   .boleta-login__talon::after { inset: auto 10px -1px 10px; width: auto; height: 2px; background: repeating-linear-gradient(to right, var(--tinta) 0 8px, transparent 8px 16px); }
   .boleta-login__cuerpo { border-radius: 0 0 var(--radio) var(--radio); background: var(--papel); padding: 1.6rem 1.3rem; }
 }
+
+/* ---- Registro y enlaces alternos ---- */
+.alterno { margin: 1.2rem 0 0; color: #5b5670; font-size: 0.92rem; text-align: center; }
+.alterno a { color: var(--coral-oscuro); font-weight: 700; }
+.boleta-login--ancha { width: min(680px, 100%); }
+.fila-login { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+#form-registro label { margin-top: 0.9rem; }
+#form-registro input { border-color: var(--papel-2); }
+#form-registro .campo__error { display: block; color: #c62828; font-weight: 600; font-size: 0.8rem; margin-top: 0.2rem; }
+#form-registro .campo__error:empty { display: none; }
+#form-registro .campo__ayuda { display: block; color: #5b5670; margin-top: 0.4rem; }
+#btn-crear-cuenta { width: 100%; margin-top: 1.3rem; font-size: 1.05rem; }
+@media (max-width: 520px) { .fila-login { grid-template-columns: 1fr; } }

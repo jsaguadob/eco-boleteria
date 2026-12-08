@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eco · Crea tu cuenta</title>
+  <meta name="description" content="Crea tu cuenta en Eco para comprar boletas de conciertos.">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/login.css">
+</head>
+<body class="pagina-login">
+  <main class="login">
+    <section class="boleta-login boleta-login--ancha" aria-labelledby="titulo-registro">
+      <div class="boleta-login__talon" aria-hidden="true">
+        <span class="talon__marca">ECO</span>
+        <span class="talon__texto">TU BOLETA SUENA</span>
+        <span class="talon__numero">NUEVA CUENTA</span>
+      </div>
+
+      <div class="boleta-login__cuerpo">
+        <p class="sobretitulo">Boletería de conciertos · Cali</p>
+        <h1 id="titulo-registro">Crea tu cuenta</h1>
+        <p class="ayuda">Con tu cédula puedes comprar hasta 3 boletas. Tus datos deben coincidir con tu documento.</p>
+
+        <form id="form-registro" novalidate>
+          <div class="fila-login">
+            <div>
+              <label for="nombre">Primer nombre</label>
+              <input id="nombre" autocomplete="given-name" required maxlength="30">
+              <small class="campo__error" data-error-de="nombre"></small>
+            </div>
+            <div>
+              <label for="apellido">Primer apellido</label>
+              <input id="apellido" autocomplete="family-name" required maxlength="30">
+              <small class="campo__error" data-error-de="apellido"></small>
+            </div>
+          </div>
+
+          <label for="cedula">Cédula</label>
+          <input id="cedula" inputmode="numeric" required maxlength="10">
+          <small class="campo__error" data-error-de="cedula"></small>
+
+          <label for="usuario">Usuario</label>
+          <input id="usuario" autocomplete="username" required maxlength="20" placeholder="por ejemplo, vale.ospina">
+          <small class="campo__error" data-error-de="usuario"></small>
+
+          <div class="fila-login">
+            <div>
+              <label for="contrasena">Contraseña</label>
+              <input id="contrasena" type="password" autocomplete="new-password" required>
+              <small class="campo__error" data-error-de="contrasena"></small>
+            </div>
+            <div>
+              <label for="confirmacion">Repite la contraseña</label>
+              <input id="confirmacion" type="password" autocomplete="new-password" required>
+              <small class="campo__error" data-error-de="confirmacion"></small>
+            </div>
+          </div>
+          <small class="campo__ayuda">Mínimo 8 caracteres, con letras y números.</small>
+
+          <p id="mensaje-registro" class="mensaje mensaje--error" role="alert" hidden></p>
+
+          <button id="btn-crear-cuenta" type="submit" class="btn btn--primario">Crear cuenta y entrar</button>
+        </form>
+        <p class="alterno">¿Ya tienes cuenta? <a href="index.html">Ingresa aquí</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/registro.js"></script>
+</body>
+</html>

@@ -22,12 +22,13 @@ function firmar(datos) {
   return createHmac('sha256', configuracion().secretoSesion).update(datos).digest('base64url');
 }
 
-export function crearSesion(usuario, ahora = Date.now()) {
-  const carga = Buffer.from(JSON.stringify({ sub: usuario, exp: ahora + DURACION_SESION_MS })).toString('base64url');
+/** Sesión firmada con el rol: 'operario' (taquilla) o 'cliente' (cuenta propia, lleva su cédula). */
+export function crearSesion({ usuario, rol, cedula = null }, ahora = Date.now()) {
+  const carga = Buffer.from(JSON.stringify({ sub: usuario, rol, ced: cedula, exp: ahora + DURACION_SESION_MS })).toString('base64url');
   return `${carga}.${firmar(carga)}`;
 }
 
-/** Devuelve el usuario de la sesión o null si el token es inválido o venció. */
+/** Devuelve { usuario, rol, cedula } o null si el token es inválido o venció. */
 export function leerSesion(token, ahora = Date.now()) {
   const [carga, firma] = String(token ?? '').split('.');
   if (!carga || !firma) return null;
@@ -35,8 +36,9 @@ export function leerSesion(token, ahora = Date.now()) {
   const recibida = Buffer.from(firma);
   if (esperada.length !== recibida.length || !timingSafeEqual(esperada, recibida)) return null;
   try {
-    const { sub, exp } = JSON.parse(Buffer.from(carga, 'base64url').toString('utf8'));
-    return typeof sub === 'string' && Number(exp) > ahora ? sub : null;
+    const { sub, rol, ced, exp } = JSON.parse(Buffer.from(carga, 'base64url').toString('utf8'));
+    if (typeof sub !== 'string' || !['operario', 'cliente'].includes(rol) || !(Number(exp) > ahora)) return null;
+    return { usuario: sub, rol, cedula: ced ?? null };
   } catch {
     return null;
   }
