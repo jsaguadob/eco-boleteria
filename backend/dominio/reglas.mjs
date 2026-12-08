@@ -1,7 +1,9 @@
-// Reglas de negocio de la taquilla. No dependen de la base de datos ni de HTTP:
-// el repositorio y la API las usan, y así se prueban igual en memoria y en PostgreSQL.
+// Reglas de negocio de la boletería. No dependen de la base de datos ni de HTTP:
+// el servicio de ventas y la API las usan, y así se aplican igual en memoria y en PostgreSQL.
+import { sillasDeZona, zona as zonaPorId, zonaDeSilla } from './localidades.mjs';
 
 export const MAX_BOLETAS_POR_CEDULA = 3;
+export const MINUTOS_RESERVA = 15;
 
 export const METODOS_PAGO = Object.freeze({
   debito: 'Tarjeta débito',
@@ -11,6 +13,8 @@ export const METODOS_PAGO = Object.freeze({
 
 const SOLO_LETRAS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'-]{1,29}$/;
 const CEDULA = /^[1-9][0-9]{5,9}$/;
+const USUARIO = /^[a-z0-9._]{4,20}$/;
+const USUARIOS_RESERVADOS = new Set(['operario', 'admin', 'administrador', 'eco', 'taquilla', 'root']);
 
 export class ErrorDeNegocio extends Error {
   /** @param {number} estado código HTTP  @param {object} [detalle] datos extra para el cliente */
@@ -36,73 +40,143 @@ export function capitalizar(texto) {
   return t.charAt(0).toLocaleUpperCase('es-CO') + t.slice(1);
 }
 
-/**
- * Valida la forma de una solicitud de compra (sin consultar la base de datos).
- * Devuelve la compra limpia o lanza ErrorDeNegocio con la lista de campos inválidos.
- */
-export function validarSolicitudCompra(entrada) {
-  const e = entrada ?? {};
-  const errores = {};
+export const limpiarCedula = (c) => String(c ?? '').replace(/[.\s]/g, '');
+export const cedulaValida = (c) => CEDULA.test(c);
 
-  const nombre = String(e.nombre ?? '').trim();
-  const apellido = String(e.apellido ?? '').trim();
-  const cedula = String(e.cedula ?? '').replace(/[.\s]/g, '');
-  const eventoId = String(e.eventoId ?? '').trim();
-  const cantidad = Number(e.cantidad);
-  const metodoPago = String(e.metodoPago ?? '').trim();
-
-  if (!SOLO_LETRAS.test(nombre)) errores.nombre = 'Escribe solo el primer nombre (2 a 30 letras, sin espacios).';
-  if (!SOLO_LETRAS.test(apellido)) errores.apellido = 'Escribe solo el primer apellido (2 a 30 letras, sin espacios).';
-  if (!CEDULA.test(cedula)) errores.cedula = 'La cédula debe tener entre 6 y 10 dígitos.';
-  if (!eventoId) errores.eventoId = 'Selecciona un evento.';
-  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_BOLETAS_POR_CEDULA) {
-    errores.cantidad = `Puedes comprar entre 1 y ${MAX_BOLETAS_POR_CEDULA} boletas.`;
-  }
-  if (!Object.hasOwn(METODOS_PAGO, metodoPago)) errores.metodoPago = 'Elige débito, crédito o punto de venta físico.';
-
-  if (Object.keys(errores).length) {
-    throw new ErrorDeNegocio('Revisa los datos de la compra.', 400, { errores });
-  }
-  return { nombre: capitalizar(nombre), apellido: capitalizar(apellido), cedula, eventoId, cantidad, metodoPago };
+function lanzarSiHayErrores(errores, mensaje) {
+  if (Object.keys(errores).length) throw new ErrorDeNegocio(mensaje, 400, { errores });
 }
 
-/** Valida que la cédula sea coherente con el titular ya registrado y que no supere el tope. */
-export function verificarTopeYTitular({ titular, compradas, solicitud }) {
-  if (titular && (claveNombre(titular.nombre) !== claveNombre(solicitud.nombre)
-    || claveNombre(titular.apellido) !== claveNombre(solicitud.apellido))) {
+/** Primer nombre, primer apellido y cédula del comprador. */
+export function validarDatosCliente(entrada, errores = {}) {
+  const e = entrada ?? {};
+  const nombre = String(e.nombre ?? '').trim();
+  const apellido = String(e.apellido ?? '').trim();
+  const cedula = limpiarCedula(e.cedula);
+  if (!SOLO_LETRAS.test(nombre)) errores.nombre = 'Escribe solo el primer nombre (2 a 30 letras, sin espacios).';
+  if (!SOLO_LETRAS.test(apellido)) errores.apellido = 'Escribe solo el primer apellido (2 a 30 letras, sin espacios).';
+  if (!CEDULA.test(cedula)) errores.cedula = 'La cédula debe tener entre 6 y 10 dígitos y no empezar por 0.';
+  return { nombre: capitalizar(nombre), apellido: capitalizar(apellido), cedula };
+}
+
+/**
+ * Evento, localidad y sillas (o cantidad, si la localidad no es numerada).
+ * En localidades numeradas la cantidad es el número de sillas elegidas.
+ */
+export function validarSeleccion(entrada, errores = {}) {
+  const e = entrada ?? {};
+  const eventoId = String(e.eventoId ?? '').trim();
+  const idZona = String(e.zona ?? 'general').trim();
+  const z = zonaPorId(idZona);
+  if (!eventoId) errores.eventoId = 'Selecciona un evento.';
+  if (!z) {
+    errores.zona = 'Elige una localidad: General, Preferencial, Premium o Palco.';
+    return { eventoId, zona: idZona, sillas: [], cantidad: 0 };
+  }
+
+  let sillas = [];
+  let cantidad;
+  if (z.numerada) {
+    sillas = [...new Set((Array.isArray(e.sillas) ? e.sillas : []).map(String))].sort();
+    cantidad = sillas.length;
+    const ajenas = sillas.filter((s) => zonaDeSilla(s) !== z.id);
+    if (!sillas.length) errores.sillas = `Elige tus sillas en el mapa de ${z.nombre}.`;
+    else if (ajenas.length) errores.sillas = `Estas sillas no son de ${z.nombre}: ${ajenas.join(', ')}.`;
+  } else {
+    cantidad = Number(e.cantidad);
+  }
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_BOLETAS_POR_CEDULA) {
+    errores[z.numerada && !errores.sillas ? 'sillas' : 'cantidad'] ??= `Puedes comprar entre 1 y ${MAX_BOLETAS_POR_CEDULA} boletas.`;
+  }
+  return { eventoId, zona: z.id, sillas, cantidad };
+}
+
+export function validarMetodoPago(valor, errores = {}) {
+  const metodoPago = String(valor ?? '').trim();
+  if (!Object.hasOwn(METODOS_PAGO, metodoPago)) errores.metodoPago = 'Elige débito, crédito o punto de venta físico.';
+  return metodoPago;
+}
+
+/** Reserva hecha por el operario (trae los datos del cliente) o por un cliente (los toma de su cuenta). */
+export function validarSolicitudReserva(entrada, datosDeCuenta = null) {
+  const errores = {};
+  const cliente = datosDeCuenta ?? validarDatosCliente(entrada, errores);
+  const seleccion = validarSeleccion(entrada, errores);
+  lanzarSiHayErrores(errores, 'Revisa los datos de la compra.');
+  return { ...cliente, ...seleccion };
+}
+
+/** Compra directa (reserva + pago en un solo paso). */
+export function validarSolicitudCompra(entrada, datosDeCuenta = null) {
+  const errores = {};
+  const cliente = datosDeCuenta ?? validarDatosCliente(entrada, errores);
+  const seleccion = validarSeleccion(entrada, errores);
+  const metodoPago = validarMetodoPago(entrada?.metodoPago, errores);
+  lanzarSiHayErrores(errores, 'Revisa los datos de la compra.');
+  return { ...cliente, ...seleccion, metodoPago };
+}
+
+/** Datos para crear la cuenta de un cliente. */
+export function validarRegistro(entrada) {
+  const errores = {};
+  const cliente = validarDatosCliente(entrada, errores);
+  const usuario = String(entrada?.usuario ?? '').trim().toLowerCase();
+  const contrasena = String(entrada?.contrasena ?? '');
+  if (!USUARIO.test(usuario)) errores.usuario = 'El usuario debe tener de 4 a 20 caracteres: letras, números, punto o guion bajo.';
+  else if (USUARIOS_RESERVADOS.has(usuario)) errores.usuario = 'Ese nombre de usuario no está disponible.';
+  if (contrasena.length < 8 || !/[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(contrasena) || !/[0-9]/.test(contrasena)) {
+    errores.contrasena = 'La contraseña debe tener al menos 8 caracteres, con letras y números.';
+  }
+  lanzarSiHayErrores(errores, 'Revisa los datos de tu cuenta.');
+  return { ...cliente, usuario, contrasena };
+}
+
+/** La cédula debe pertenecer al mismo titular de su primera compra o cuenta. */
+export function verificarTitular(titular, datos) {
+  if (titular && (claveNombre(titular.nombre) !== claveNombre(datos.nombre)
+    || claveNombre(titular.apellido) !== claveNombre(datos.apellido))) {
     throw new ErrorDeNegocio(
-      `La cédula ${solicitud.cedula} ya está registrada a nombre de ${iniciales(titular)}; verifica el documento.`,
+      `La cédula ${datos.cedula} ya está registrada a nombre de ${iniciales(titular)}; verifica el documento.`,
       409,
       { motivo: 'TITULAR_DISTINTO' },
     );
   }
+}
+
+/** Tope de boletas por cédula (compras confirmadas). */
+export function verificarTope(compradas, cantidad, cedula) {
   const disponibles = MAX_BOLETAS_POR_CEDULA - compradas;
-  if (solicitud.cantidad > disponibles) {
+  if (cantidad > disponibles) {
     throw new ErrorDeNegocio(
       disponibles <= 0
-        ? `La cédula ${solicitud.cedula} ya compró las ${MAX_BOLETAS_POR_CEDULA} boletas permitidas.`
-        : `La cédula ${solicitud.cedula} solo puede comprar ${disponibles} boleta(s) más.`,
+        ? `La cédula ${cedula} ya compró las ${MAX_BOLETAS_POR_CEDULA} boletas permitidas.`
+        : `La cédula ${cedula} solo puede comprar ${disponibles} boleta(s) más.`,
       409,
       { motivo: 'TOPE_CEDULA', compradas, disponibles: Math.max(0, disponibles) },
     );
   }
 }
 
-/** Valida que el evento exista, no haya pasado y tenga aforo para la cantidad pedida. */
-export function verificarEvento(evento, cantidad, ahora = new Date()) {
+/** Evento existente y futuro. */
+export function verificarEvento(evento, ahora = new Date()) {
   if (!evento) throw new ErrorDeNegocio('El evento seleccionado no existe.', 404, { motivo: 'EVENTO_NO_EXISTE' });
   if (new Date(evento.fecha) <= ahora) {
     throw new ErrorDeNegocio('Ese concierto ya se realizó; elige una fecha próxima.', 409, { motivo: 'EVENTO_PASADO' });
   }
-  const libres = evento.aforo - evento.vendidas;
+}
+
+/** Cupo de la localidad (vendidas + reservadas por otros). */
+export function verificarCupoZona(nombreZona, libres, cantidad) {
   if (cantidad > libres) {
     throw new ErrorDeNegocio(
-      libres <= 0 ? 'El evento está agotado.' : `Solo quedan ${libres} boleta(s) para este evento.`,
+      libres <= 0 ? `${nombreZona} está agotada.` : `En ${nombreZona} solo quedan ${libres} boleta(s).`,
       409,
       { motivo: 'SIN_AFORO', libres: Math.max(0, libres) },
     );
   }
 }
+
+export { sillasDeZona };
 
 function iniciales(t) {
   return `${t.nombre.charAt(0)}. ${t.apellido.charAt(0)}.`;

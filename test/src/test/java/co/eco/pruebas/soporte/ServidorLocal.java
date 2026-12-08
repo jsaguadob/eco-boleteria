@@ -22,9 +22,14 @@ final class ServidorLocal {
     }
 
     static String iniciar() {
+        return iniciar(java.util.Map.of(), "servidor-local.log");
+    }
+
+    /** Arranca otro servidor con variables extra (p. ej. reservas cortas para probar el vencimiento). */
+    static String iniciar(java.util.Map<String, String> variables, String nombreLog) {
         Path raiz = buscarRaizDelProyecto();
         int puerto = puertoLibre();
-        Path log = raiz.resolve("test/target/servidor-local.log");
+        Path log = raiz.resolve("test/target/" + nombreLog);
         try {
             Files.createDirectories(log.getParent());
             ProcessBuilder pb = new ProcessBuilder("node", "server/servidor-local.mjs")
@@ -33,6 +38,7 @@ final class ServidorLocal {
                     .redirectOutput(log.toFile());
             pb.environment().put("PORT", String.valueOf(puerto));
             pb.environment().put("ECO_LOCAL", "1");
+            pb.environment().putAll(variables);
             Process proceso = pb.start();
             Runtime.getRuntime().addShutdownHook(new Thread(proceso::destroy));
 

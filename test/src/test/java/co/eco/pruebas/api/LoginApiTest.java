@@ -23,7 +23,8 @@ class LoginApiTest {
         Respuesta r = api.login("Operario", "Caliventas");
 
         assertEquals(200, r.estado());
-        assertEquals("Operario", r.cuerpo().path("operador").path("usuario").asText());
+        assertEquals("Operario", r.cuerpo().path("perfil").path("usuario").asText());
+        assertEquals("operario", r.cuerpo().path("perfil").path("rol").asText());
         assertEquals(2, r.texto("token").split("\\.").length, "token = carga.firma");
     }
 

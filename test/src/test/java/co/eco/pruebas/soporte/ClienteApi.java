@@ -26,7 +26,11 @@ public final class ClienteApi {
     private String token;
 
     public ClienteApi() {
-        this.base = Entorno.baseUrl();
+        this(Entorno.baseUrl());
+    }
+
+    public ClienteApi(String base) {
+        this.base = base;
     }
 
     /** Respuesta con código HTTP y cuerpo JSON ya interpretado. */
@@ -65,6 +69,53 @@ public final class ClienteApi {
     public CompletableFuture<Respuesta> postAsincrono(String ruta, Object cuerpo) {
         return HTTP.sendAsync(peticion(ruta).POST(cuerpoJson(cuerpo)).build(), HttpResponse.BodyHandlers.ofString())
                 .thenApply(ClienteApi::aRespuesta);
+    }
+
+    /** Crea una cuenta de cliente y queda con su sesión. */
+    public Respuesta registrar(Map<String, Object> cuenta) {
+        Respuesta r = post("/api/registro", cuenta);
+        if (r.estado() == 201) {
+            this.token = r.texto("token");
+        }
+        return r;
+    }
+
+    /** Cuenta de cliente nueva (cédula y usuario únicos) con su sesión abierta. */
+    public ClienteApi conCuentaNueva() {
+        Respuesta r = registrar(Datos.cuenta(Datos.cedulaNueva()));
+        if (r.estado() != 201) {
+            throw new IllegalStateException("No se pudo crear la cuenta de prueba: " + r);
+        }
+        return this;
+    }
+
+    public Respuesta reservar(Map<String, Object> reserva) {
+        return post("/api/reservas", reserva);
+    }
+
+    public Respuesta confirmar(String reservaId, String metodoPago) {
+        return post("/api/reservas/confirmar", Map.of("reservaId", reservaId, "metodoPago", metodoPago));
+    }
+
+    public Respuesta cancelar(String reservaId) {
+        return post("/api/reservas/cancelar", Map.of("reservaId", reservaId));
+    }
+
+    public java.util.List<String> sillasOcupadas(String evento) {
+        java.util.List<String> ocupadas = new java.util.ArrayList<>();
+        get("/api/sillas?evento=" + evento).cuerpo().path("ocupadas").forEach(s -> ocupadas.add(s.asText()));
+        return ocupadas;
+    }
+
+    /** {@code n} sillas libres de una localidad numerada, al azar para no chocar entre pruebas. */
+    public java.util.List<String> sillasLibres(String evento, String zona, int n) {
+        java.util.List<String> libres = new java.util.ArrayList<>(Datos.sillasDeZona(zona));
+        libres.removeAll(sillasOcupadas(evento));
+        java.util.Collections.shuffle(libres);
+        if (libres.size() < n) {
+            throw new IllegalStateException("No quedan " + n + " sillas libres en " + zona);
+        }
+        return new java.util.ArrayList<>(libres.subList(0, n));
     }
 
     public Respuesta comprar(Map<String, Object> compra) {

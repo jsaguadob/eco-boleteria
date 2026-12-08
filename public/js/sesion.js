@@ -1,8 +1,9 @@
 // Manejo de la sesión del operario en el navegador (sessionStorage: se borra al cerrar la pestaña).
 const CLAVE = 'eco.sesion';
 
-export function guardarSesion({ token, operador }) {
-  sessionStorage.setItem(CLAVE, JSON.stringify({ token, operador }));
+/** perfil: { usuario, rol: 'operario' | 'cliente', nombre, apellido?, cedula? } */
+export function guardarSesion({ token, perfil }) {
+  sessionStorage.setItem(CLAVE, JSON.stringify({ token, perfil }));
 }
 
 export function leerSesion() {

@@ -11,5 +11,9 @@ export function configuracion() {
   if (!local && !urlBaseDatos) throw new Error('Falta la variable DATABASE_URL en el entorno.');
   if (!secretoSesion) throw new Error('Falta la variable SESSION_SECRET en el entorno.');
 
-  return { local, urlBaseDatos, secretoSesion };
+  // Duración de la reserva de sillas: 15 minutos. Solo en local se puede acortar (pruebas de vencimiento).
+  const segundosLocal = Number(process.env.ECO_RESERVA_SEGUNDOS);
+  const segundosReserva = local && segundosLocal > 0 ? segundosLocal : 15 * 60;
+
+  return { local, urlBaseDatos, secretoSesion, segundosReserva };
 }

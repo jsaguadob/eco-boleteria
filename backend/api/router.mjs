@@ -1,8 +1,16 @@
-// API HTTP de la taquilla. Recibe un Request estándar (Web Fetch API) y devuelve un Response,
+// API HTTP de la boletería. Recibe un Request estándar (Web Fetch API) y devuelve un Response,
 // así la misma función corre en Netlify Functions y en el servidor local de desarrollo.
-import { repositorio } from '../datos/repositorio.mjs';
-import { claveNombre, ErrorDeNegocio, MAX_BOLETAS_POR_CEDULA, METODOS_PAGO, validarSolicitudCompra } from '../dominio/reglas.mjs';
-import { crearSesion, leerSesion, verificarClave } from '../seguridad/claves.mjs';
+//
+// Dos tipos de sesión:
+//   operario → taquilla: vende a cualquier cliente, consulta compras con cédula + apellido.
+//   cliente  → cuenta propia: compra solo a su nombre y ve sus compras.
+import { almacen } from '../datos/almacen.mjs';
+import {
+  cedulaValida, ErrorDeNegocio, limpiarCedula, METODOS_PAGO,
+  validarMetodoPago, validarRegistro, validarSolicitudCompra, validarSolicitudReserva,
+} from '../dominio/reglas.mjs';
+import { crearSesion, hashClave, leerSesion, verificarClave } from '../seguridad/claves.mjs';
+import * as ventas from '../servicio/ventas.mjs';
 
 const CABECERAS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 
@@ -10,17 +18,27 @@ const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { st
 
 async function leerJson(req) {
   try {
-    return await req.json();
+    return (await req.json()) ?? {};
   } catch {
     throw new ErrorDeNegocio('El cuerpo de la solicitud debe ser JSON.', 400);
   }
 }
 
-function exigirSesion(req) {
+function exigirSesion(req, ...roles) {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const usuario = leerSesion(token);
-  if (!usuario) throw new ErrorDeNegocio('Tu sesión no es válida o venció. Ingresa de nuevo.', 401);
-  return usuario;
+  const sesion = leerSesion(token);
+  if (!sesion) throw new ErrorDeNegocio('Tu sesión no es válida o venció. Ingresa de nuevo.', 401);
+  if (roles.length && !roles.includes(sesion.rol)) {
+    throw new ErrorDeNegocio('Esta opción no está disponible para tu tipo de cuenta.', 403);
+  }
+  return sesion;
+}
+
+/** Para un cliente, los datos del comprador salen de su cuenta (ignora lo que venga en el cuerpo). */
+const datosDelComprador = (sesion) => (sesion.rol === 'cliente' ? ventas.datosDeCuenta(sesion.usuario) : null);
+
+function respuestaDeIngreso(perfil) {
+  return { token: crearSesion({ usuario: perfil.usuario, rol: perfil.rol, cedula: perfil.cedula ?? null }), perfil };
 }
 
 const rutas = {
@@ -32,44 +50,51 @@ const rutas = {
     if (!local && !process.env.SESSION_SECRET) faltan.push('SESSION_SECRET');
     if (faltan.length) return json({ ok: false, problema: 'configuracion', faltan }, 503);
     try {
-      await repositorio().listarEventos();
-      return json({ ok: true, almacenamiento: repositorio().tipo });
+      await almacen().eventos();
+      return json({ ok: true, almacenamiento: almacen().tipo });
     } catch (error) {
       console.error('[eco] salud', error);
       return json({ ok: false, problema: 'base_de_datos', codigo: error.code ?? error.name }, 503);
     }
   },
 
+  // ---- Ingreso y cuentas ----
   'POST /api/login': async (req) => {
     const { usuario, contrasena } = await leerJson(req);
-    if (!String(usuario ?? '').trim() || !String(contrasena ?? '')) {
-      throw new ErrorDeNegocio('Escribe el usuario y la contraseña.', 400);
+    const nombre = String(usuario ?? '').trim();
+    if (!nombre || !String(contrasena ?? '')) throw new ErrorDeNegocio('Escribe el usuario y la contraseña.', 400);
+
+    const operador = await almacen().buscarOperador(nombre);
+    if (operador && verificarClave(contrasena, operador.claveHash)) {
+      return json(respuestaDeIngreso({ usuario: operador.usuario, rol: 'operario', nombre: operador.nombre }));
     }
-    const operador = await repositorio().buscarOperador(String(usuario).trim());
+    const cuenta = !operador && (await almacen().buscarCuenta(nombre.toLowerCase()));
+    if (cuenta && verificarClave(contrasena, cuenta.claveHash)) {
+      return json(respuestaDeIngreso({
+        usuario: cuenta.usuario, rol: 'cliente', nombre: cuenta.nombre, apellido: cuenta.apellido, cedula: cuenta.cedula,
+      }));
+    }
     // Mismo mensaje para usuario o contraseña incorrectos: no revela cuál de los dos falló.
-    if (!operador || !verificarClave(contrasena, operador.claveHash)) {
-      throw new ErrorDeNegocio('Usuario o contraseña incorrectos.', 401);
-    }
-    return json({ token: crearSesion(operador.usuario), operador: { usuario: operador.usuario, nombre: operador.nombre } });
+    throw new ErrorDeNegocio('Usuario o contraseña incorrectos.', 401);
   },
 
+  'POST /api/registro': async (req) => {
+    const datos = validarRegistro(await leerJson(req));
+    const perfil = await ventas.registrarCuenta(datos, hashClave(datos.contrasena));
+    return json(respuestaDeIngreso(perfil), 201);
+  },
+
+  // ---- Catálogo ----
   'GET /api/eventos': async (req) => {
     exigirSesion(req);
-    return json(await repositorio().listarEventos());
+    return json(await ventas.listarEventos());
   },
 
-  'GET /api/cupo': async (req) => {
+  'GET /api/sillas': async (req) => {
     exigirSesion(req);
-    const cedula = (new URL(req.url).searchParams.get('cedula') ?? '').replace(/[.\s]/g, '');
-    if (!/^[1-9][0-9]{5,9}$/.test(cedula)) throw new ErrorDeNegocio('La cédula debe tener entre 6 y 10 dígitos.', 400);
-    const { compradas, titular } = await repositorio().cupoCedula(cedula);
-    return json({
-      cedula,
-      compradas,
-      disponibles: Math.max(0, MAX_BOLETAS_POR_CEDULA - compradas),
-      maximo: MAX_BOLETAS_POR_CEDULA,
-      titularRegistrado: Boolean(titular),
-    });
+    const eventoId = new URL(req.url).searchParams.get('evento') ?? '';
+    if (!eventoId) throw new ErrorDeNegocio('Indica el evento.', 400);
+    return json(await ventas.sillasOcupadas(eventoId));
   },
 
   'GET /api/metodos-pago': async (req) => {
@@ -77,34 +102,59 @@ const rutas = {
     return json(Object.entries(METODOS_PAGO).map(([id, nombre]) => ({ id, nombre })));
   },
 
-  // Consulta de las compras de UN cliente. Exige cédula + primer apellido para que conocer
-  // una cédula ajena no baste para ver sus compras; el error no revela cuál dato falló.
-  'POST /api/consulta': async (req) => {
-    exigirSesion(req);
-    const entrada = await leerJson(req);
-    const cedula = String(entrada.cedula ?? '').replace(/[.\s]/g, '');
-    const apellido = String(entrada.apellido ?? '').trim();
-    if (!/^[1-9][0-9]{5,9}$/.test(cedula) || !apellido) {
-      throw new ErrorDeNegocio('Escribe la cédula (6 a 10 dígitos) y el primer apellido.', 400);
-    }
-    const { titular, compras } = await repositorio().comprasDeCedula(cedula);
-    if (!titular || claveNombre(titular.apellido) !== claveNombre(apellido) || !compras.length) {
-      throw new ErrorDeNegocio('No encontramos compras con esa cédula y ese apellido.', 404);
-    }
-    const compradas = compras.reduce((s, c) => s + c.cantidad, 0);
-    return json({
-      titular: { nombre: titular.nombre, apellido: titular.apellido },
-      compradas,
-      disponibles: Math.max(0, MAX_BOLETAS_POR_CEDULA - compradas),
-      maximo: MAX_BOLETAS_POR_CEDULA,
-      compras,
-    });
+  // ---- Reservas de 15 minutos ----
+  'POST /api/reservas': async (req) => {
+    const sesion = exigirSesion(req);
+    const solicitud = validarSolicitudReserva(await leerJson(req), await datosDelComprador(sesion));
+    return json(await ventas.reservar(solicitud, sesion), 201);
   },
 
+  'POST /api/reservas/confirmar': async (req) => {
+    const sesion = exigirSesion(req);
+    const entrada = await leerJson(req);
+    const errores = {};
+    const metodoPago = validarMetodoPago(entrada.metodoPago, errores);
+    if (Object.keys(errores).length) throw new ErrorDeNegocio('Elige cómo se pagan las boletas.', 400, { errores });
+    return json(await ventas.confirmarReserva(String(entrada.reservaId ?? ''), metodoPago, sesion), 201);
+  },
+
+  'POST /api/reservas/cancelar': async (req) => {
+    const sesion = exigirSesion(req);
+    const { reservaId } = await leerJson(req);
+    return json(await ventas.cancelarReserva(String(reservaId ?? ''), sesion));
+  },
+
+  // ---- Compra directa (reserva + pago en un paso) ----
   'POST /api/compras': async (req) => {
-    const operador = exigirSesion(req);
-    const solicitud = validarSolicitudCompra(await leerJson(req));
-    return json(await repositorio().registrarCompra(solicitud, operador), 201);
+    const sesion = exigirSesion(req);
+    const solicitud = validarSolicitudCompra(await leerJson(req), await datosDelComprador(sesion));
+    return json(await ventas.comprar(solicitud, sesion), 201);
+  },
+
+  // ---- Consultas ----
+  'GET /api/mis-compras': async (req) => {
+    const sesion = exigirSesion(req, 'cliente');
+    const { cedula } = await ventas.datosDeCuenta(sesion.usuario);
+    return json(await ventas.misCompras(cedula));
+  },
+
+  'GET /api/cupo': async (req) => {
+    exigirSesion(req, 'operario');
+    const cedula = limpiarCedula(new URL(req.url).searchParams.get('cedula'));
+    if (!cedulaValida(cedula)) throw new ErrorDeNegocio('La cédula debe tener entre 6 y 10 dígitos.', 400);
+    return json(await ventas.cupo(cedula));
+  },
+
+  // Compras de UN cliente, para el operario: cédula + primer apellido (conocer una cédula ajena no basta).
+  'POST /api/consulta': async (req) => {
+    exigirSesion(req, 'operario');
+    const entrada = await leerJson(req);
+    const cedula = limpiarCedula(entrada.cedula);
+    const apellido = String(entrada.apellido ?? '').trim();
+    if (!cedulaValida(cedula) || !apellido) {
+      throw new ErrorDeNegocio('Escribe la cédula (6 a 10 dígitos) y el primer apellido.', 400);
+    }
+    return json(await ventas.consultarCliente(cedula, apellido));
   },
 };
 

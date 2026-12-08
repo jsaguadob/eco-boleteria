@@ -1,11 +1,17 @@
 // Panel de ventas: pestañas Eventos, Compra y Cerrar sesión.
 import { api } from './api.js';
+import { configurarArea } from './area.js';
 import { crearCarrusel } from './carrusel.js';
 import { crearFormularioCompra } from './compra.js';
 import { cerrarSesion, leerSesion } from './sesion.js';
 
 const sesion = leerSesion();
-document.getElementById('operador-actual').textContent = sesion ? `Turno de ${sesion.operador.usuario}` : '';
+const perfil = sesion?.perfil ?? { rol: 'operario', usuario: '' };
+document.body.dataset.rol = perfil.rol;
+document.getElementById('usuario-actual').textContent = perfil.rol === 'cliente'
+  ? `Hola, ${perfil.nombre}`
+  : `Turno de ${perfil.usuario}`;
+configurarArea(perfil);
 
 const pestanas = {
   eventos: { tab: document.getElementById('tab-eventos'), panel: document.getElementById('panel-eventos') },
@@ -26,7 +32,10 @@ function mostrar(nombre, { enfocar = false } = {}) {
 
 pestanas.eventos.tab.addEventListener('click', () => mostrar('eventos'));
 pestanas.compra.tab.addEventListener('click', () => mostrar('compra'));
-tabSalir.addEventListener('click', cerrarSesion);
+tabSalir.addEventListener('click', async () => {
+  await formulario.liberar(); // si había sillas apartadas, quedan libres de inmediato
+  cerrarSesion();
+});
 
 // Flechas izquierda/derecha entre pestañas (patrón ARIA de tabs).
 const orden = [pestanas.eventos.tab, pestanas.compra.tab, tabSalir];
@@ -38,7 +47,7 @@ document.querySelector('[role="tablist"]').addEventListener('keydown', (e) => {
   siguiente.focus();
 });
 
-const formulario = crearFormularioCompra({ alComprar: () => cargarEventos() });
+const formulario = crearFormularioCompra({ perfil, alCambiarVentas: () => cargarEventos() });
 const carrusel = crearCarrusel({
   alComprar: (eventoId) => {
     mostrar('compra');

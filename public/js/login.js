@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { guardarSesion, leerSesion } from './sesion.js';
 
 if (leerSesion()) location.replace('panel.html');
+// Ingresan el operario de taquilla y los clientes con cuenta propia; el servidor dice qué rol tiene.
 
 const form = document.getElementById('form-login');
 const usuario = document.getElementById('usuario');
