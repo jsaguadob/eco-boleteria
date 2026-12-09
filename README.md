@@ -5,6 +5,12 @@ Aplicación web de **Eco** para vender boletas de conciertos en Cali: el operari
 > La contraseña del operario es **Caliventas** porque así lo exige el caso de estudio; la marca de la boletería es Eco.
 Caso de estudio B del curso: login, panel con pestañas Eventos / Compra / Cerrar sesión, tope de 3 boletas por cédula en cada concierto y área de compras.
 
+**Sitio publicado:** https://eco-taquilla.netlify.app
+
+## Video para el cliente
+
+[▶ Ver el video (11:52)](docs/video-entrega.mp4): cómo se crea el repositorio en GitHub, cómo se registran 2 requerimientos y cómo se carga el proyecto, más una demostración de la aplicación y de la prueba automática del login.
+
 ## La idea: boletas que se pueden escuchar
 
 Además de lo que pide el caso, cada boleta vendida tiene una identidad propia:
@@ -87,7 +93,7 @@ No hace falta instalar Maven: el proyecto trae el *Maven Wrapper* (`test/mvnw`, 
 # Windows (PowerShell), desde la carpeta del proyecto
 test\mvnw.cmd -f test\pom.xml test                                   # todas las pruebas (Chrome oculto)
 test\mvnw.cmd -f test\pom.xml test "-Dtest=LoginE2ETest" "-Dheadless=false" "-Dlento=true"   # ver a Chrome intentar ingresar
-test\mvnw.cmd -f test\pom.xml test "-DbaseUrl=https://<tu-sitio>.netlify.app"               # probar el sitio publicado
+test\mvnw.cmd -f test\pom.xml test "-DbaseUrl=https://eco-taquilla.netlify.app"             # probar el sitio publicado
 ```
 
 ```bash
