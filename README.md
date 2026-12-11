@@ -49,8 +49,136 @@ test/                   Pruebas automatizadas en Java (Maven + JUnit 6 + Seleniu
 docs/                   Requerimientos y guion del video
 ```
 
+### Flujo de la arquitectura
+
+```mermaid
+flowchart TB
+    subgraph U["👥 Quién usa Eco"]
+        direction LR
+        OP(["🎫 Operario<br/>vende en taquilla"])
+        CL(["🎧 Cliente<br/>compra con su cuenta"])
+    end
+
+    subgraph FE["🖥️ Navegador · public/"]
+        direction LR
+        HTML["📄 HTML<br/>login · registro · panel"]
+        CSS["🎨 CSS<br/>base · login · panel"]
+        JS["⚡ JS en módulos<br/>carrusel · compra · mapa<br/>área · huella 🔊 · sesión 🔐"]
+        APIJS["📡 api.js<br/>fetch /api/*"]
+        HTML --- CSS
+        HTML --> JS --> APIJS
+    end
+
+    subgraph ENT["🚪 Puerta de entrada"]
+        direction LR
+        FN["☁️ Netlify Function<br/>netlify/functions/api.mjs<br/><i>producción</i>"]
+        LOCAL["💻 servidor-local.mjs<br/>npm run dev · :8888<br/><i>desarrollo y pruebas</i>"]
+    end
+
+    subgraph BE["🟢 Backend Node · backend/"]
+        direction TB
+        RT{{"🚦 api/router.mjs<br/>rutas /api/*"}}
+        SEG["🔐 seguridad/<br/>scrypt + token HMAC"]
+        SRV["🧠 servicio/ventas.mjs<br/>cuentas · reservas · pago"]
+        DOM["📐 dominio/<br/>tope de 3 · localidades<br/>códigos CV-XXXX-XXXX-C"]
+        ALM{"🗄️ datos/almacen.mjs<br/>¿hay DATABASE_URL?"}
+        RT --> SEG
+        RT --> SRV
+        SRV --> DOM
+        SRV --> ALM
+    end
+
+    subgraph DB["💾 Datos"]
+        direction LR
+        PG[("🐘 PostgreSQL<br/>Neon / Netlify DB")]
+        MEM[("🧪 Memoria<br/>sin instalar nada")]
+    end
+
+    subgraph QA["✅ Calidad"]
+        direction LR
+        GHA["🤖 GitHub Actions<br/>cada push y PR"]
+        TST["☕ JUnit 6 + Selenium<br/>test/"]
+        GHA --> TST
+    end
+
+    OP --> HTML
+    CL --> HTML
+    APIJS == "HTTPS + JSON · token" ==> FN
+    APIJS -.-> LOCAL
+    FN --> RT
+    LOCAL --> RT
+    ALM == "sí · SQL con transacción" ==> PG
+    ALM -. "no" .-> MEM
+    TST -. "prueba API y pantallas" .-> LOCAL
+
+    classDef usuario fill:#ffe8d9,stroke:#ff7a59,stroke-width:2px,color:#4a1d00
+    classDef front fill:#dbeafe,stroke:#3b82f6,stroke-width:1.5px,color:#0b2a5c
+    classDef nube fill:#ccfbf1,stroke:#0d9488,stroke-width:1.5px,color:#013d36
+    classDef back fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0f3d17
+    classDef dato fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#2e1065
+    classDef qa fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#4a2c00
+    class OP,CL usuario
+    class HTML,CSS,JS,APIJS front
+    class FN,LOCAL nube
+    class RT,SEG,SRV,DOM,ALM back
+    class PG,MEM dato
+    class GHA,TST qa
+    style U fill:#fff7f2,stroke:#ff7a59,color:#4a1d00
+    style FE fill:#f0f6ff,stroke:#3b82f6,color:#0b2a5c
+    style ENT fill:#effcf9,stroke:#0d9488,color:#013d36
+    style BE fill:#f0fdf4,stroke:#16a34a,color:#0f3d17
+    style DB fill:#f7f4ff,stroke:#7c3aed,color:#2e1065
+    style QA fill:#fffbeb,stroke:#d97706,color:#4a2c00
 ```
-Navegador (HTML/CSS/JS) ──fetch /api/*──▶ Netlify Function (Node) ──SQL──▶ PostgreSQL (Neon / Netlify DB)
+
+El mismo `backend/` corre en los dos entornos: en producción lo publica la Netlify Function y en local lo atiende `servidor-local.mjs`, junto con el front. Sin `DATABASE_URL` los datos quedan en memoria.
+
+### Recorrido de una compra
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as 🎧 Comprador
+    participant N as 🖥️ Navegador
+    participant A as 🚦 API (router)
+    participant V as 🧠 ventas.mjs
+    participant D as 🐘 PostgreSQL
+
+    P->>N: Usuario y contraseña
+    N->>A: POST /api/login
+    A->>D: Busca la cuenta
+    A-->>N: 🔐 Token firmado (8 h)
+    N->>A: GET /api/eventos
+    A-->>N: 🎤 Conciertos, localidades y precios
+    P->>N: Elige concierto y sillas en el mapa
+    N->>A: POST /api/reservas
+    A->>V: Apartar sillas
+    V->>D: BEGIN · bloqueo por cédula
+    V->>D: ¿Lleva menos de 3 boletas en este concierto?<br/>¿Las sillas están libres?
+    D-->>V: ✅ Sí
+    V->>D: Guarda la reserva · COMMIT
+    A-->>N: ⏳ Reserva por 15 minutos
+    Note over N: Reloj en pantalla<br/>(rojo en los últimos 2 min)
+    P->>N: Elige el medio de pago
+    N->>A: POST /api/reservas/confirmar
+    A->>V: Pagar
+    V->>D: Revisa el tope otra vez y emite las boletas
+    A-->>N: 🎟️ Boletas CV-XXXX-XXXX-C
+    N-->>P: Comprobante con la huella sonora 🔊
+```
+
+### Vida de una silla
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Libre
+    Libre --> Apartada: 🛒 reservar
+    Apartada --> Vendida: 💳 pagar a tiempo
+    Apartada --> Libre: ❌ cancelar
+    Apartada --> Libre: ⌛ pasan 15 min
+    Apartada --> Libre: 🔁 la persona reserva otras
+    Vendida --> [*]: 🎟️ boleta emitida
 ```
 
 ### API
