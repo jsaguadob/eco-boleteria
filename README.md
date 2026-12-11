@@ -53,51 +53,51 @@ docs/                   Requerimientos y guion del video
 
 ```mermaid
 flowchart TB
-    subgraph U["👥 Quién usa Eco"]
+    subgraph U["Quién usa Eco"]
         direction LR
-        OP(["🎫 Operario<br/>vende en taquilla"])
-        CL(["🎧 Cliente<br/>compra con su cuenta"])
+        OP(["Operario<br/>vende en taquilla"])
+        CL(["Cliente<br/>compra con su cuenta"])
     end
 
-    subgraph FE["🖥️ Navegador · public/"]
+    subgraph FE["Navegador · public/"]
         direction LR
-        HTML["📄 HTML<br/>login · registro · panel"]
-        CSS["🎨 CSS<br/>base · login · panel"]
-        JS["⚡ JS en módulos<br/>carrusel · compra · mapa<br/>área · huella 🔊 · sesión 🔐"]
-        APIJS["📡 api.js<br/>fetch /api/*"]
+        HTML["HTML<br/>login · registro · panel"]
+        CSS["CSS<br/>base · login · panel"]
+        JS["JS en módulos<br/>carrusel · compra · mapa<br/>área · huella · sesión"]
+        APIJS["api.js<br/>fetch /api/*"]
         HTML --- CSS
         HTML --> JS --> APIJS
     end
 
-    subgraph ENT["🚪 Puerta de entrada"]
+    subgraph ENT["Puerta de entrada"]
         direction LR
-        FN["☁️ Netlify Function<br/>netlify/functions/api.mjs<br/><i>producción</i>"]
-        LOCAL["💻 servidor-local.mjs<br/>npm run dev · :8888<br/><i>desarrollo y pruebas</i>"]
+        FN["Netlify Function<br/>netlify/functions/api.mjs<br/><i>producción</i>"]
+        LOCAL["servidor-local.mjs<br/>npm run dev · :8888<br/><i>desarrollo y pruebas</i>"]
     end
 
-    subgraph BE["🟢 Backend Node · backend/"]
+    subgraph BE["Backend Node · backend/"]
         direction TB
-        RT{{"🚦 api/router.mjs<br/>rutas /api/*"}}
-        SEG["🔐 seguridad/<br/>scrypt + token HMAC"]
-        SRV["🧠 servicio/ventas.mjs<br/>cuentas · reservas · pago"]
-        DOM["📐 dominio/<br/>tope de 3 · localidades<br/>códigos CV-XXXX-XXXX-C"]
-        ALM{"🗄️ datos/almacen.mjs<br/>¿hay DATABASE_URL?"}
+        RT{{"api/router.mjs<br/>rutas /api/*"}}
+        SEG["seguridad/<br/>scrypt + token HMAC"]
+        SRV["servicio/ventas.mjs<br/>cuentas · reservas · pago"]
+        DOM["dominio/<br/>tope de 3 · localidades<br/>códigos CV-XXXX-XXXX-C"]
+        ALM{"datos/almacen.mjs<br/>¿hay DATABASE_URL?"}
         RT --> SEG
         RT --> SRV
         SRV --> DOM
         SRV --> ALM
     end
 
-    subgraph DB["💾 Datos"]
+    subgraph DB["Datos"]
         direction LR
-        PG[("🐘 PostgreSQL<br/>Neon / Netlify DB")]
-        MEM[("🧪 Memoria<br/>sin instalar nada")]
+        PG[("PostgreSQL<br/>Neon / Netlify DB")]
+        MEM[("Memoria<br/>sin instalar nada")]
     end
 
-    subgraph QA["✅ Calidad"]
+    subgraph QA["Calidad"]
         direction LR
-        GHA["🤖 GitHub Actions<br/>cada push y PR"]
-        TST["☕ JUnit 6 + Selenium<br/>test/"]
+        GHA["GitHub Actions<br/>cada push y PR"]
+        TST["JUnit 6 + Selenium<br/>test/"]
         GHA --> TST
     end
 
@@ -138,47 +138,53 @@ El mismo `backend/` corre en los dos entornos: en producción lo publica la Netl
 ```mermaid
 sequenceDiagram
     autonumber
-    actor P as 🎧 Comprador
-    participant N as 🖥️ Navegador
-    participant A as 🚦 API (router)
-    participant V as 🧠 ventas.mjs
-    participant D as 🐘 PostgreSQL
+    actor P as Comprador
+    participant N as Navegador
+    participant A as API (router)
+    participant V as ventas.mjs
+    participant D as PostgreSQL
 
     P->>N: Usuario y contraseña
     N->>A: POST /api/login
     A->>D: Busca la cuenta
-    A-->>N: 🔐 Token firmado (8 h)
+    A-->>N: Token firmado (8 h)
     N->>A: GET /api/eventos
-    A-->>N: 🎤 Conciertos, localidades y precios
+    A-->>N: Conciertos, localidades y precios
     P->>N: Elige concierto y sillas en el mapa
     N->>A: POST /api/reservas
     A->>V: Apartar sillas
     V->>D: BEGIN · bloqueo por cédula
     V->>D: ¿Lleva menos de 3 boletas en este concierto?<br/>¿Las sillas están libres?
-    D-->>V: ✅ Sí
+    D-->>V: Sí
     V->>D: Guarda la reserva · COMMIT
-    A-->>N: ⏳ Reserva por 15 minutos
+    A-->>N: Reserva por 15 minutos
     Note over N: Reloj en pantalla<br/>(rojo en los últimos 2 min)
     P->>N: Elige el medio de pago
     N->>A: POST /api/reservas/confirmar
     A->>V: Pagar
     V->>D: Revisa el tope otra vez y emite las boletas
-    A-->>N: 🎟️ Boletas CV-XXXX-XXXX-C
-    N-->>P: Comprobante con la huella sonora 🔊
+    A-->>N: Boletas CV-XXXX-XXXX-C
+    N-->>P: Comprobante con la huella sonora
 ```
 
 ### Vida de una silla
 
 ```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> Libre
-    Libre --> Apartada: 🛒 reservar
-    Apartada --> Vendida: 💳 pagar a tiempo
-    Apartada --> Libre: ❌ cancelar
-    Apartada --> Libre: ⌛ pasan 15 min
-    Apartada --> Libre: 🔁 la persona reserva otras
-    Vendida --> [*]: 🎟️ boleta emitida
+flowchart LR
+    I((inicio)) --> L["Libre"]
+    L -- "reservar" --> A["Apartada<br/>15 minutos"]
+    A -- "pagar a tiempo" --> V["Vendida"]
+    A -. "cancelar · pasan 15 min ·<br/>la persona reserva otras" .-> L
+    V --> B(["Boleta emitida<br/>CV-XXXX-XXXX-C"])
+
+    classDef libre fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#0f3d17
+    classDef apartada fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#4a2c00
+    classDef vendida fill:#ffe8d9,stroke:#ff7a59,stroke-width:2px,color:#4a1d00
+    classDef fin fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#2e1065
+    class I,L libre
+    class A apartada
+    class V vendida
+    class B fin
 ```
 
 ### API
